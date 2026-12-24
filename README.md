@@ -1,67 +1,68 @@
-# TonkaGoHeadless
+# TonkaGoHeadless 0.1.0-beta.2
 
-Private development branch. Apache-2.0. No published artifacts.
+Private beta of the compiled TonkaGo delivery bundle. Go 1.27.5, PostgreSQL 16
+and Studio RC 1. The pinned Core commit adds an optional interface for
+reading published documents. The stock RC 1 tag predates that interface.
+No SDK, binary, container or release has been published.
 
-## Delivery contract and implementation plan
+## Try it
 
-The Core mounts public routes below /b/headless/v1. Use an external proxy for a different prefix.
-The first slice exposes document identity only. GET /documents/{id} and GET /resolve?path=/about
-return the same JSON object with id, path and language. Paths are exact Core paths.
-Errors use {"error":"not_found"} (404, including denied), invalid input (400)
-or unavailable (503). Responses use no-store.
-
-| Caller | Document identity | Content, assets and objects | Draft |
-|---|---|---|---|
-| Anonymous | Explicit IDs within one configured site and language, published, readable by a dedicated restricted user | Denied | Denied |
-| Bearer token | Same as anonymous until token support | Denied | Denied |
-| Studio session | Same public rules | Denied | Denied |
-
-1. Register the bundle and verify both lookups against Core interfaces. Use the existing
-   rights-scoped iterator. Measure scans before enabling high traffic.
-2. Review a separate Core branch for a consistent published snapshot with site and visibility checks.
-   DocumentEditables can return drafts. Never use it for delivery. Verify ancestor visibility,
-   path uniqueness and asset policy in isolated PostgreSQL tests before production use.
-   Add typed serializers with unknown fields omitted, then asset references and pagination.
-3. Add scoped applications, token revocation, class and field grants, per-relation checks,
-   navigation, SEO, languages and Studio controls. Rate limit before adding scoped caches.
-4. Generate SDK types from validated OpenAPI, then test React and Next.js examples.
-5. Add separate short-lived preview grants, signed webhooks, revalidation and origin-checked editing.
-
-Keep project notes here to avoid disclosing private work in public repositories.
-
-## Local registration
-
-Use Go 1.27.5 with Core v0.3.0-beta.1. In a project with private repository access,
-add the local module to your Go workspace and import github.com/TonkaGo/TonkaGoHeadless
-as headless. Pass this option to tonkago.Run with values from project configuration.
+1. Check out the private repository and use a Go workspace containing both
+   the project and this module. Keep the Core version in go.mod or a compatible
+   successor. The example command in cmd/check registers the bundle.
+2. Import github.com/TonkaGo/TonkaGoHeadless as headless and add the following
+   option to your existing application.
 
 ```go
-tonkago.WithBundle(headless.New(headless.Config{
-    ReaderID: readerID, Site: siteKey, Language: language, DocumentIDs: allowedIDs,
-}))
+err := tonkago.Run(os.Args[1:], os.Stdout, tonkago.WithBundle(headless.Bundle()))
 ```
 
-Use a dedicated active non-admin user. Every selected identity is public to any caller.
-Use one deployment per configured audience. Bundle() disables delivery.
-Run go test ./... for handler tests with Core test identities and a simulated host.
+3. Use the project's normal migration process on an isolated database.
+   The Core installs the bundle's two migrations. Use a fresh verified backup
+   before migrating a persistent instance. Build and serve the RC Studio
+   distribution including plugin-ui.css and plugin-ui/controls-v1.js.
+4. Create a dedicated active user with minimal workspace rights. In Studio,
+   sign in as administrator and open **Structure → Headless**.
+   Create an application with a user ID, exact site key, language and document
+   IDs. Select Documents. For an input named headline, add a field row with
+   the name headline and the read field text. Enable and save.
+5. Under API keys choose the application and create a key with Documents only.
+   Copy it immediately into the server secret store. The key cannot be recovered.
+   Leave all other permissions off for this example.
 
-## Beta 1 request limits
+![Studio application settings](docs/images/applications.png)
 
-Set Config.Limits to Limits{PerMinute: 120, Concurrent: 8} for the defaults.
-Nonpositive values select defaults. Both public handlers share a token bucket
-per peer group with capacity PerMinute and continuous refill. At defaults,
-120 immediate requests consume a full bucket and two tokens return each second.
-Rejected requests return 429 and Retry-After in seconds. When all eight handler
-slots are busy, additional admitted requests consume quota and receive 503
-with Retry-After. There is no queue or permanent ban.
+## Connect a server
 
-Limits use RemoteAddr, grouping IPv6 by /64. Forwarded headers are ignored.
-Clients behind a reverse proxy share its quota. Configure client limits at
-the trusted edge. Each process has 4096 randomly hashed buckets, so unrelated
-peers can share limits. Restarting resets them. Replicas have independent quotas.
-These limits cover delivery handlers only. They cannot protect other CMS routes.
+Set TONKAGO_API_URL to the complete base URL ending in /b/headless/v1/api/
+and TONKAGO_API_KEY to the server credential. Keep credentials out of browser
+bundles, browser storage, public environment variables and URLs.
 
-Run go test -race -v ./... for the 32-worker loopback burst with a frozen
-quota clock, simulated Core reader and 32 slots, plus real-time refill,
-peer grouping, saturation and document visibility checks. This does not
-measure PostgreSQL throughput or production capacity.
+```ts
+import { createClient } from "@tonkago/headless";
+
+const client = createClient({
+  baseUrl: process.env.TONKAGO_API_URL!,
+  apiKey: process.env.TONKAGO_API_KEY!
+});
+const page = await client.documents.resolve("/welcome");
+```
+
+See the [developer guide](docs/development.md), [HTTP contract](openapi.json)
+and [verification report](docs/testing.md). The examples and packages are private
+Bun workspaces. No public package installation is required.
+
+![Studio key manager](docs/images/keys.png)
+
+## Scope of this beta
+
+Applications have one audience, one object class and one object folder each.
+The delivery format supports approved scalar fields and ordered bricks.
+Asset metadata controls do not restrict the public file server. Upload public
+images only. Object changes save drafts. Publishing remains a Studio operation.
+The preview reads a saved draft of an existing published page.
+
+Still outside this build are visual in-context editing, nested relation
+expansion, private file delivery, application-specific CORS, configurable
+multi-step workflows, persistent request analytics and distributed response
+caching. Use a server integration for privileged operations.

@@ -1,0 +1,72 @@
+# Verification on 2026-12-24
+
+The beta ran with the pinned Core RC change, the Studio RC 1 distribution,
+PostgreSQL 16, Mailpit, Chromium, Node 24.17, Bun 1.4.5 and Go 1.27.5.
+Tests used generated credentials, temporary data and loopback connections.
+The developer demo and production site were not targets.
+
+## Reproduce
+
+Use the lockfile, Docker, a built Studio RC 1 and a clean shell.
+Set STUDIO_DIST to the absolute distribution path when Studio is outside
+the default sibling checkout. Set CAPTURE=yes only to refresh the English
+light-mode screenshots. CI runs the same browser checks with compiled
+Studio controls.
+
+```sh
+go mod tidy -diff
+go vet ./...
+go test -race -count=1 ./...
+golangci-lint run
+govulncheck ./...
+bun install --frozen-lockfile --ignore-scripts
+bun audit
+bun run check
+bun run test
+bun run build
+node_modules/.bin/openapi-typescript openapi.json -o /tmp/headless-contract.d.ts
+node_modules/.bin/playwright-core install chromium --only-shell
+bash scripts/check.sh
+```
+
+## Observed results
+
+* Nine Go tests and five SDK tests passed. Lint and dependency scans
+  returned no findings on the final local run. The workspace pins tar 8.2.0
+  and minimatch 11.0.22 to remove advisories in transitive tooling.
+* The separate Core RC suite ran with a disposable PostgreSQL database
+  and race detection. A regression test distinguished a live value from
+  an edited draft, denied an unauthorized reader and rechecked unpublishing.
+* The browser loaded the Studio pages with actual Studio controls, saved an
+  application and issued a one-time key. The checks covered missing CSRF,
+  insufficient scope, network restrictions, key quotas, disabled applications
+  and revocation. Authorization tests do not constitute an independent audit.
+* All four production builds rendered the same published input. A separate
+  preview key returned the saved draft. The Next server verified draft cookies
+  and accepted a signed refresh while rejecting an invalid signature.
+* Object create, dry run, partial updates and field denial passed. A Studio
+  publication was followed by another draft. The API continued serving the
+  published value. A PNG upload passed, invalid data failed and the new
+  asset required an explicit metadata grant.
+* Mailpit received one message with the default email wrapper. An attempt
+  to override recipients failed. No external mail service was connected.
+  The outgoing webhook transport was simulated and the Next receiver ran
+  locally. Project-specific bricks and templates were not installed.
+  Brick filtering and safe rendering were tested with fixtures.
+
+## Load and recovery
+
+| Check | Accepted | Rate limited | Busy |
+|---|---:|---:|---:|
+| 3,000 requests, 32 workers, simulated reader, frozen quota clock | 120 | 2,880 | 0 |
+| 360 requests, 12 workers, real RC and PostgreSQL, last local run | 60 | 275 | 25 |
+
+The second burst took 190 ms. Setup and frontend checks had already used
+some of the same peer budget. The key limit for that burst was 1,000 per
+minute. All 36 interleaved Studio session checks succeeded. A follow-up
+request succeeded after 1.2 seconds. The revoked credential then returned
+401. A separate test checked one-token refill against real elapsed time.
+
+The numbers describe a short burst on one machine. They do not establish
+maximum throughput, long-run memory behaviour, resilience across replicas
+or behaviour under production proxy and network conditions.
