@@ -38,6 +38,7 @@ func (*delivery) Manifest() tonkago.BundleManifest {
 }
 
 type policy struct {
+	Origins                  []string
 	Revalidate               bool
 	Relations                []string
 	Actions                  map[string]string
@@ -170,6 +171,12 @@ func (d *delivery) manage(w http.ResponseWriter, r *http.Request) {
 	switch c.Action {
 	case "save":
 		p := c.Policy
+		for _, origin := range p.Origins {
+			if !validOrigin(origin) {
+				problem(w, 400)
+				return
+			}
+		}
 		for name, action := range p.Actions {
 			if !regexp.MustCompile("^[a-z][a-z0-9_-]{0,63}$").MatchString(name) || !slices.Contains([]string{"create", "email", "upload"}, action) {
 				problem(w, 400)

@@ -111,6 +111,7 @@ try {
     ],
   });
   const policy = {
+    Origins:["https://reader.example.test"],
     Revalidate:true,
     Files: [7],
     Email: mail.id,
@@ -171,6 +172,7 @@ try {
   }
   const res = await get("documents/" + doc.id);
   assert.equal(res.status(), 200);
+  for(const method of ["OPTIONS","GET"])for(const origin of ["https://reader.example.test","https://reader.example.test.invalid","null"]){const ok=origin==="https://reader.example.test";const cors=await req.fetch(root+"documents",{method,headers:{Origin:origin,...(method==="GET"?{Authorization:"Bearer "+key}:{"Access-Control-Request-Method":"GET"})}}); assert.equal(cors.status(),ok?(method==="GET"?200:204):403,method); assert.equal(cors.headers()["access-control-allow-origin"],ok?origin:undefined);assert.equal(cors.headers()["access-control-allow-credentials"],undefined);}
   const tag=res.headers().etag; assert(tag); assert.match(res.headers()["cache-control"],/private/);
   for(const [auth,status] of [[key,304],["",401]]){const cached=await req.get(root+"documents/"+doc.id,{headers:{Authorization:"Bearer "+auth,"If-None-Match":tag}}); assert.equal(cached.status(),status);}
   assert.equal((await res.json()).fields.headline.text, "Published");

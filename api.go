@@ -32,6 +32,11 @@ func (d *delivery) privateRoutes() []bundle.PublicRoute {
 		}
 		seen[op.route] = true
 		routes = append(routes, bundle.PublicRoute{Path: "/v1/api/" + op.route, Handler: d.protect(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Add("Vary", "Origin")
+			if r.Method == "OPTIONS" {
+				d.preflight(w, r)
+				return
+			}
 			for _, candidate := range operations() {
 				if candidate.method != r.Method || candidate.route != op.route {
 					continue
@@ -43,6 +48,14 @@ func (d *delivery) privateRoutes() []bundle.PublicRoute {
 				if status != 200 {
 					problem(w, status)
 					return
+				}
+				if !allowedOrigin(r, p) {
+					problem(w, 403)
+					return
+				}
+				if origin := r.Header.Get("Origin"); origin != "" {
+					w.Header().Set("Access-Control-Allow-Origin", origin)
+					w.Header().Set("Access-Control-Expose-Headers", "ETag")
 				}
 				if candidate.scope == "files" {
 					id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)

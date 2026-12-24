@@ -206,6 +206,7 @@
     }
     group(c, [
       ["Reader", "User ID", "number"],
+      ["Origins","HTTPS origins","list"],
       ["Site", "Site"],
       ["Language", "Language"],
     ]);
