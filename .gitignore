@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.nuxt/
+.output/
+dist/
+.env*
+.studio/
+next-env.d.ts
+*.tsbuildinfo

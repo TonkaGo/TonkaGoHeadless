@@ -7,38 +7,38 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	tonkago "github.com/TonkaGo/TonkaGoCore"
 	"github.com/TonkaGo/TonkaGoCore/bundle"
 )
 
 type Config struct {
+	Webhook        Webhook
 	Limits         Limits
 	ReaderID       int64
 	Site, Language string
 	DocumentIDs    []int64
 }
 type delivery struct {
-	guard *guard
-	cfg   Config
-	host  bundle.Host
+	traffic traffic
+	guard   *guard
+	cfg     Config
+	host    bundle.Host
 }
 
 func Bundle() tonkago.Bundle { return New(Config{}) }
 func New(c Config) tonkago.Bundle {
 	c.DocumentIDs = slices.Clone(c.DocumentIDs)
+	c.Webhook.Documents = slices.Clone(c.Webhook.Documents)
 	return &delivery{cfg: c, guard: newGuard(c.Limits)}
 }
-func (*delivery) Manifest() tonkago.BundleManifest {
-	return tonkago.BundleManifest{Key: "headless", Name: "TonkaGoHeadless", Version: "0.1.0-beta.1"}
-}
-func (*delivery) AdminHandler() http.Handler { return http.NotFoundHandler() }
-func (d *delivery) BindHost(h bundle.Host)   { d.host = h }
+func (d *delivery) BindHost(h bundle.Host) { d.host = h }
 func (d *delivery) PublicRoutes() []bundle.PublicRoute {
-	return []bundle.PublicRoute{
+	return append(d.privateRoutes(), []bundle.PublicRoute{
 		{Method: "GET", Path: "/v1/documents/{id}", Handler: d.lookup(true)},
 		{Method: "GET", Path: "/v1/resolve", Handler: d.lookup(false)},
-	}
+	}...)
 }
 
 type identity struct {
@@ -47,8 +47,15 @@ type identity struct {
 	Language string `json:"language"`
 }
 
-func (d *delivery) lookup(byID bool) http.HandlerFunc {
+func (d *delivery) protect(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		log := &capture{ResponseWriter: w, status: 200}
+		w = log
+		defer func() {
+			d.traffic.append(record{Time: start.UTC(), Route: r.Pattern, Status: log.status, Milliseconds: time.Since(start).Milliseconds()})
+		}()
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		fail := func(status int, msg string) {
@@ -68,6 +75,12 @@ func (d *delivery) lookup(byID bool) http.HandlerFunc {
 			fail(503, "unavailable")
 			return
 		}
+		next(w, r)
+	}
+}
+func (d *delivery) lookup(byID bool) http.HandlerFunc {
+	return d.protect(func(w http.ResponseWriter, r *http.Request) {
+		fail := func(code int, msg string) { send(w, code, map[string]string{"error": msg}) }
 		deny := func() { fail(404, "not_found") }
 		c := d.cfg
 		if c.ReaderID <= 0 || c.Site == "" || c.Language == "" || len(c.DocumentIDs) == 0 {
@@ -127,5 +140,5 @@ func (d *delivery) lookup(byID bool) http.HandlerFunc {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(result)
-	}
+	})
 }

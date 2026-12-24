@@ -2,12 +2,13 @@ package headless
 
 import (
 	"context"
-	tonkago "github.com/TonkaGo/TonkaGoCore"
-	"github.com/TonkaGo/TonkaGoCore/bundle"
-	"github.com/TonkaGo/TonkaGoCore/bundle/bundletest"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	tonkago "github.com/TonkaGo/TonkaGoCore"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+	"github.com/TonkaGo/TonkaGoCore/bundle/bundletest"
 )
 
 type reader struct {

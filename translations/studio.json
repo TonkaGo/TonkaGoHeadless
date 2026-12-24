@@ -1,0 +1,306 @@
+{
+"Search":["Suchen","Rechercher","Cerca","Buscar"],
+"Clear search":["Suche löschen","Effacer la recherche","Cancella ricerca","Borrar búsqueda"],
+"Requests per minute":["Anfragen pro Minute","Requêtes par minute","Richieste al minuto","Solicitudes por minuto"],
+"IP network (optional)":["IP-Netz (optional)","Réseau IP (facultatif)","Rete IP (facoltativa)","Red IP (opcional)"],
+  "Request log": [
+    "Anfrageprotokoll",
+    "Journal des requêtes",
+    "Registro richieste",
+    "Registro de solicitudes"
+  ],
+  "Preview keys are separate and expire after 15 minutes.": [
+    "Vorschau-Schlüssel sind separat und gelten 15 Minuten.",
+    "Les clés de prévisualisation sont distinctes et expirent après 15 minutes.",
+    "Le chiavi di anteprima sono separate e scadono dopo 15 minuti.",
+    "Las claves de vista previa son independientes y caducan a los 15 minutos."
+  ],
+  "Manage delivery applications": [
+    "API-Anwendungen verwalten",
+    "Gérer les applications API",
+    "Gestisci applicazioni API",
+    "Gestionar aplicaciones API"
+  ],
+  "Applications": [
+    "Anwendungen",
+    "Applications",
+    "Applicazioni",
+    "Aplicaciones"
+  ],
+  "API keys": [
+    "API-Schlüssel",
+    "Clés API",
+    "Chiavi API",
+    "Claves API"
+  ],
+  "API explorer": [
+    "API-Explorer",
+    "Explorateur API",
+    "Esplora API",
+    "Explorador API"
+  ],
+  "New application": [
+    "Neue Anwendung",
+    "Nouvelle application",
+    "Nuova applicazione",
+    "Nueva aplicación"
+  ],
+  "Name": [
+    "Name",
+    "Nom",
+    "Nome",
+    "Nombre"
+  ],
+  "Enabled": [
+    "Aktiv",
+    "Actif",
+    "Attivo",
+    "Activo"
+  ],
+  "User ID": [
+    "Benutzer-ID",
+    "ID utilisateur",
+    "ID utente",
+    "ID de usuario"
+  ],
+  "Site": [
+    "Website",
+    "Site",
+    "Sito",
+    "Sitio"
+  ],
+  "Language": [
+    "Sprache",
+    "Langue",
+    "Lingua",
+    "Idioma"
+  ],
+  "Permissions": [
+    "Berechtigungen",
+    "Autorisations",
+    "Autorizzazioni",
+    "Permisos"
+  ],
+  "Documents": [
+    "Dokumente",
+    "Documents",
+    "Documenti",
+    "Documentos"
+  ],
+  "Assets": [
+    "Assets",
+    "Ressources",
+    "Risorse",
+    "Recursos"
+  ],
+  "Objects": [
+    "Objekte",
+    "Objets",
+    "Oggetti",
+    "Objetos"
+  ],
+  "Preview": [
+    "Vorschau",
+    "Aperçu",
+    "Anteprima",
+    "Vista previa"
+  ],
+  "Upload": [
+    "Hochladen",
+    "Importer",
+    "Carica",
+    "Subir"
+  ],
+  "Create": [
+    "Erstellen",
+    "Créer",
+    "Crea",
+    "Crear"
+  ],
+  "Update": [
+    "Bearbeiten",
+    "Modifier",
+    "Modifica",
+    "Editar"
+  ],
+  "Email": [
+    "E-Mail",
+    "E-mail",
+    "Email",
+    "Correo"
+  ],
+  "Schema": [
+    "Schema",
+    "Schéma",
+    "Schema",
+    "Esquema"
+  ],
+  "Class": [
+    "Klasse",
+    "Classe",
+    "Classe",
+    "Clase"
+  ],
+  "Folder ID": [
+    "Ordner-ID",
+    "ID du dossier",
+    "ID cartella",
+    "ID de carpeta"
+  ],
+  "Folder path": [
+    "Ordnerpfad",
+    "Chemin du dossier",
+    "Percorso cartella",
+    "Ruta de carpeta"
+  ],
+  "Read fields": [
+    "Lesbare Felder",
+    "Champs lisibles",
+    "Campi leggibili",
+    "Campos de lectura"
+  ],
+  "Write fields": [
+    "Schreibbare Felder",
+    "Champs modifiables",
+    "Campi modificabili",
+    "Campos de escritura"
+  ],
+  "Upload folder": [
+    "Upload-Ordner",
+    "Dossier de destination",
+    "Cartella di caricamento",
+    "Carpeta de subida"
+  ],
+  "Email document ID": [
+    "E-Mail-Dokument-ID",
+    "ID du document e-mail",
+    "ID documento email",
+    "ID del documento de correo"
+  ],
+  "Variables": [
+    "Variablen",
+    "Variables",
+    "Variabili",
+    "Variables"
+  ],
+  "Save": [
+    "Speichern",
+    "Enregistrer",
+    "Salva",
+    "Guardar"
+  ],
+  "Saved": [
+    "Gespeichert",
+    "Enregistré",
+    "Salvato",
+    "Guardado"
+  ],
+  "Days": [
+    "Tage",
+    "Jours",
+    "Giorni",
+    "Días"
+  ],
+  "Expires": [
+    "Ablauf",
+    "Expiration",
+    "Scadenza",
+    "Caducidad"
+  ],
+  "Last used": [
+    "Zuletzt verwendet",
+    "Dernière utilisation",
+    "Ultimo utilizzo",
+    "Último uso"
+  ],
+  "Revoke": [
+    "Widerrufen",
+    "Révoquer",
+    "Revoca",
+    "Revocar"
+  ],
+  "Revoked": [
+    "Widerrufen",
+    "Révoquée",
+    "Revocata",
+    "Revocada"
+  ],
+  "Revoke this key?": [
+    "Schlüssel widerrufen?",
+    "Révoquer cette clé ?",
+    "Revocare la chiave?",
+    "¿Revocar esta clave?"
+  ],
+  "Copy now. This key appears only once.": [
+    "Jetzt kopieren. Dieser Schlüssel wird nur einmal angezeigt.",
+    "Copiez la clé maintenant. Elle ne sera affichée qu’une fois.",
+    "Copia ora. Questa chiave appare una sola volta.",
+    "Copia ahora. La clave solo aparece una vez."
+  ],
+  "Check your settings and reload.": [
+    "Einstellungen prüfen und neu laden.",
+    "Vérifiez les réglages et rechargez.",
+    "Verifica le impostazioni e ricarica.",
+    "Revisa los ajustes y vuelve a cargar."
+  ],
+  "Separate IDs and field names with commas.": [
+    "IDs und Feldnamen mit Kommas trennen.",
+    "Séparez les ID et les champs par des virgules.",
+    "Separa ID e campi con virgole.",
+    "Separa los ID y los campos con comas."
+  ],
+  "Allowed fields (JSON)": [
+    "Erlaubte Felder (JSON)",
+    "Champs autorisés (JSON)",
+    "Campi consentiti (JSON)",
+    "Campos permitidos (JSON)"
+  ],
+  "Run": [
+    "Ausführen",
+    "Exécuter",
+    "Esegui",
+    "Ejecutar"
+  ],
+  "Add field": [
+    "Feld hinzufügen",
+    "Ajouter un champ",
+    "Aggiungi campo",
+    "Añadir campo"
+  ],
+  "Editable or brick": [
+    "Editable oder Brick",
+    "Champ ou brique",
+    "Campo o blocco",
+    "Campo o bloque"
+  ],
+  "Remove": [
+    "Entfernen",
+    "Retirer",
+    "Rimuovi",
+    "Quitar"
+  ],
+  "Endpoint": [
+    "Endpunkt",
+    "Point d’accès",
+    "Endpoint",
+    "Punto de acceso"
+  ],
+  "Actions": [
+    "Aktionen",
+    "Actions",
+    "Azioni",
+    "Acciones"
+  ],
+  "Add endpoint": [
+    "Endpunkt hinzufügen",
+    "Ajouter un point d’accès",
+    "Aggiungi endpoint",
+    "Añadir punto de acceso"
+  ],
+  "Upload only public images.": [
+    "Nur öffentliche Bilder hochladen.",
+    "Importez uniquement des images publiques.",
+    "Carica solo immagini pubbliche.",
+    "Sube solo imágenes públicas."
+  ]
+}
