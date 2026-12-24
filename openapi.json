@@ -1,0 +1,24 @@
+{
+  "openapi":"3.0.3",
+  "info":{"title":"TonkaGoHeadless document identity","version":"0.1.0-dev"},
+  "servers":[{"url":"/b/headless/v1"}],
+  "paths":{
+    "/documents/{id}":{"get":{
+      "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64","minimum":1}}],
+      "responses":{"200":{"$ref":"#/components/responses/Identity"},"400":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}
+    }},
+    "/resolve":{"get":{
+      "parameters":[{"name":"path","in":"query","required":true,"schema":{"type":"string","pattern":"^/"}}],
+      "responses":{"200":{"$ref":"#/components/responses/Identity"},"400":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}
+    }}
+  },
+  "components":{"responses":{
+    "Identity":{"description":"Public document identity","content":{"application/json":{"schema":{
+      "type":"object","additionalProperties":false,"required":["id","path","language"],
+      "properties":{"id":{"type":"integer","format":"int64"},"path":{"type":"string"},"language":{"type":"string"}}
+    }}}},
+    "Error":{"description":"Lookup failed","content":{"application/json":{"schema":{
+      "type":"object","required":["error"],"properties":{"error":{"type":"string","enum":["invalid_input","not_found","unavailable"]}}
+    }}}}
+  }}
+}

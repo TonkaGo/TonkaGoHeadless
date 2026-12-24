@@ -1,0 +1,115 @@
+// Package headless exposes explicitly selected document identities.
+package headless
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strconv"
+
+	tonkago "github.com/TonkaGo/TonkaGoCore"
+	"github.com/TonkaGo/TonkaGoCore/bundle"
+)
+
+type Config struct {
+	ReaderID       int64
+	Site, Language string
+	DocumentIDs    []int64
+}
+type delivery struct {
+	cfg  Config
+	host bundle.Host
+}
+
+func Bundle() tonkago.Bundle { return New(Config{}) }
+func New(c Config) tonkago.Bundle {
+	c.DocumentIDs = slices.Clone(c.DocumentIDs)
+	return &delivery{cfg: c}
+}
+func (*delivery) Manifest() tonkago.BundleManifest {
+	return tonkago.BundleManifest{Key: "headless", Name: "TonkaGoHeadless", Version: "0.1.0-dev"}
+}
+func (*delivery) AdminHandler() http.Handler { return http.NotFoundHandler() }
+func (d *delivery) BindHost(h bundle.Host)   { d.host = h }
+func (d *delivery) PublicRoutes() []bundle.PublicRoute {
+	return []bundle.PublicRoute{
+		{Method: "GET", Path: "/v1/documents/{id}", Handler: d.lookup(true)},
+		{Method: "GET", Path: "/v1/resolve", Handler: d.lookup(false)},
+	}
+}
+
+type identity struct {
+	ID       int64  `json:"id"`
+	Path     string `json:"path"`
+	Language string `json:"language"`
+}
+
+func (d *delivery) lookup(byID bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		fail := func(status int, msg string) {
+			w.WriteHeader(status)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
+		}
+		deny := func() { fail(404, "not_found") }
+		c := d.cfg
+		if c.ReaderID <= 0 || c.Site == "" || c.Language == "" || len(c.DocumentIDs) == 0 {
+			deny()
+			return
+		}
+		var id int64
+		var path string
+		if byID {
+			n, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+			if err != nil || n <= 0 {
+				fail(400, "invalid_input")
+				return
+			}
+			if !slices.Contains(c.DocumentIDs, n) {
+				deny()
+				return
+			}
+			id = n
+		} else {
+			q := r.URL.Query()
+			path = q.Get("path")
+			if len(q["path"]) != 1 || path == "" || path[0] != '/' {
+				fail(400, "invalid_input")
+				return
+			}
+		}
+		it, ok := d.host.(bundle.DocumentIterator)
+		if !ok {
+			fail(503, "unavailable")
+			return
+		}
+		access, err := d.host.UserAccess(r.Context(), c.ReaderID)
+		if err != nil || !access.Valid() || access.IsAdmin() || access.IsSystem() || access.UserID() != c.ReaderID {
+			deny()
+			return
+		}
+		published := true
+		filter := bundle.DocumentFilter{Published: &published, SiteKey: c.Site, Language: c.Language, Type: "document"}
+		var result identity
+		err = it.EachDocument(r.Context(), access, filter, func(doc bundle.Document) bool {
+			if !doc.Published || doc.Type != "document" || doc.Language != c.Language || doc.SiteKey != c.Site || !slices.Contains(c.DocumentIDs, doc.ID) {
+				return true
+			}
+			if (byID && doc.ID == id) || (!byID && doc.Path == path) {
+				result = identity{doc.ID, doc.Path, doc.Language}
+				return false
+			}
+			return true
+		})
+		if err != nil {
+			fail(503, "unavailable")
+			return
+		}
+		if result.ID <= 0 {
+			deny()
+			return
+		}
+		_ = json.NewEncoder(w).Encode(result)
+	}
+}
