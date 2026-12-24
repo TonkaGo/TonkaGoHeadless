@@ -111,12 +111,12 @@ try {
     ],
   });
   const policy = {
-    Origins:["https://reader.example.test"],
-    Revalidate:true,
+    Origins: ["https://reader.example.test"],
+    Revalidate: true,
     Files: [7],
     Email: mail.id,
     Variables: ["name"],
-    Actions: { contact: "create" },
+    Actions: { contact: "create", notify: "create+email" },
     Enabled: true,
     Reader: 2,
     Site: site.key,
@@ -172,9 +172,48 @@ try {
   }
   const res = await get("documents/" + doc.id);
   assert.equal(res.status(), 200);
-  for(const method of ["OPTIONS","GET"])for(const origin of ["https://reader.example.test","https://reader.example.test.invalid","null"]){const ok=origin==="https://reader.example.test";const cors=await req.fetch(root+"documents",{method,headers:{Origin:origin,...(method==="GET"?{Authorization:"Bearer "+key}:{"Access-Control-Request-Method":"GET"})}}); assert.equal(cors.status(),ok?(method==="GET"?200:204):403,method); assert.equal(cors.headers()["access-control-allow-origin"],ok?origin:undefined);assert.equal(cors.headers()["access-control-allow-credentials"],undefined);}
-  const tag=res.headers().etag; assert(tag); assert.match(res.headers()["cache-control"],/private/);
-  for(const [auth,status] of [[key,304],["",401]]){const cached=await req.get(root+"documents/"+doc.id,{headers:{Authorization:"Bearer "+auth,"If-None-Match":tag}}); assert.equal(cached.status(),status);}
+  for (const method of ["OPTIONS", "GET"])
+    for (const origin of [
+      "https://reader.example.test",
+      "https://reader.example.test.invalid",
+      "null",
+    ]) {
+      const ok = origin === "https://reader.example.test";
+      const cors = await req.fetch(root + "documents", {
+        method,
+        headers: {
+          Origin: origin,
+          ...(method === "GET"
+            ? { Authorization: "Bearer " + key }
+            : { "Access-Control-Request-Method": "GET" }),
+        },
+      });
+      assert.equal(
+        cors.status(),
+        ok ? (method === "GET" ? 200 : 204) : 403,
+        method,
+      );
+      assert.equal(
+        cors.headers()["access-control-allow-origin"],
+        ok ? origin : undefined,
+      );
+      assert.equal(
+        cors.headers()["access-control-allow-credentials"],
+        undefined,
+      );
+    }
+  const tag = res.headers().etag;
+  assert(tag);
+  assert.match(res.headers()["cache-control"], /private/);
+  for (const [auth, status] of [
+    [key, 304],
+    ["", 401],
+  ]) {
+    const cached = await req.get(root + "documents/" + doc.id, {
+      headers: { Authorization: "Bearer " + auth, "If-None-Match": tag },
+    });
+    assert.equal(cached.status(), status);
+  }
   assert.equal((await res.json()).fields.headline.text, "Published");
   assert.equal(
     (await get("resolve?path=" + encodeURIComponent(doc.path))).status(),
@@ -306,10 +345,43 @@ try {
     200,
     "send",
   );
+  const payload = { data: { title: "Notify" }, variables: { name: "Example" } };
+  const createOnly = (
+    await call(admin + "/api", {
+      Action: "issue",
+      App: "Demo",
+      Label: "Create only",
+      Scopes: ["create"],
+      Days: 1,
+    })
+  ).key;
+  assert.equal(
+    (
+      await req.post(root + "actions/notify", {
+        data: payload,
+        headers: { Authorization: "Bearer " + createOnly },
+      })
+    ).status(),
+    403,
+  );
+  assert.equal(
+    (
+      await post("actions/notify", { ...payload, variables: { name: "<tag>" } })
+    ).status(),
+    400,
+  );
+  assert.equal(
+    (await post("actions/notify?dry_run=true", payload)).status(),
+    200,
+  );
+  const createdAndSent = await post("actions/notify", payload);
+  assert.equal(createdAndSent.status(), 201);
+  const outcome = await createdAndSent.json();
+  assert(outcome.id && outcome.sent);
   const inbox = await (
     await fetch(process.env.MAILBOX + "/api/v1/messages")
   ).json();
-  assert.equal(inbox.total, 1);
+  assert.equal(inbox.total, 2);
   console.log("Object, local mail and image checks OK");
   await page.goto(admin + "/keys");
   await page.locator(".studio-plugin-grid").first().waitFor();

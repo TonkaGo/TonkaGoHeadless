@@ -178,7 +178,7 @@ func (d *delivery) manage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		for name, action := range p.Actions {
-			if !regexp.MustCompile("^[a-z][a-z0-9_-]{0,63}$").MatchString(name) || !slices.Contains([]string{"create", "email", "upload"}, action) {
+			if !regexp.MustCompile("^[a-z][a-z0-9_-]{0,63}$").MatchString(name) || !slices.Contains([]string{"create", "email", "upload", "create+email"}, action) {
 				problem(w, 400)
 				return
 			}
@@ -277,8 +277,10 @@ func (d *delivery) authorize(r *http.Request, scope string) (policy, bundle.Acce
 			return p, a, 403
 		}
 	}
-	if !p.Enabled || !slices.Contains(scopes, scope) || !slices.Contains(p.Scopes, scope) {
-		return p, a, 403
+	for _, step := range strings.Split(scope, "+") {
+		if !p.Enabled || !slices.Contains(scopes, step) || !slices.Contains(p.Scopes, step) {
+			return p, a, 403
+		}
 	}
 	tag, err := d.host.DB().Exec(ctx, `UPDATE headless_keys SET
  requests=CASE WHEN period IS NULL OR period<=now()-interval '1 minute' THEN 1 ELSE requests+1 END,

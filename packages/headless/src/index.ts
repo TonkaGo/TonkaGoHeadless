@@ -120,11 +120,12 @@ export function createClient(options: {
     actions: {
       run: (
         name: string,
-        payload: { data: Fields } | { variables: Fields } | Blob,
+        payload:
+          { data: Fields; variables?: Fields } | { variables: Fields } | Blob,
       ) => {
         if (!/^[a-z][a-z0-9_-]{0,63}$/.test(name))
           throw Error("Invalid action");
-        return request<{ id: number } | { sent: true }>(
+        return request<{ id: number; sent?: boolean } | { sent: true }>(
           "actions/" + name,
           "POST",
           payload,

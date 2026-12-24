@@ -131,7 +131,8 @@ func (d *delivery) execute(r *http.Request, w http.ResponseWriter, p policy, a b
 	if op.scope == "action" {
 		op.scope = p.Actions[r.PathValue("name")]
 		switch op.scope {
-		case "create":
+		case "create", "create+email":
+			op.scope = "create"
 			op.route = "objects"
 		case "upload":
 			return d.upload(r, w, p, a)

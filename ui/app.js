@@ -135,7 +135,7 @@
         actions ? "select" : "text",
       );
       if (actions) {
-        for (const k of ["create", "email", "upload"])
+        for (const k of ["create", "email", "upload", "create+email"])
           field.add(new Option(t(k[0].toUpperCase() + k.slice(1)), k));
         field.value = list || "create";
       } else field.placeholder = "headline, text";
@@ -172,7 +172,7 @@
     const name = input(c, "Name", app);
     name.disabled = !!app;
     const enabled = input(c, "Enabled", p.Enabled, "checkbox");
-    const cache = input(c,"Private revalidation",p.Revalidate,"checkbox");
+    const cache = input(c, "Private revalidation", p.Revalidate, "checkbox");
     const values = {};
     function group(parent, items) {
       const line = el(parent, "div", "plugin-inline");
@@ -206,7 +206,7 @@
     }
     group(c, [
       ["Reader", "User ID", "number"],
-      ["Origins","HTTPS origins","list"],
+      ["Origins", "HTTPS origins", "list"],
       ["Site", "Site"],
       ["Language", "Language"],
     ]);
@@ -246,7 +246,11 @@
       el(content, "div", "plugin-actions"),
       "Save",
       async () => {
-        const Policy = { Enabled: enabled.checked, Revalidate:cache.checked, Scopes: allowed() };
+        const Policy = {
+          Enabled: enabled.checked,
+          Revalidate: cache.checked,
+          Scopes: allowed(),
+        };
         for (const [key, read] of Object.entries(values)) Policy[key] = read();
         await request({
           Action: "save",
@@ -666,7 +670,24 @@
       for (const op of state.routes)
         if (op.scope === scope) route(op.method, op.path);
       for (const [alias, s] of Object.entries(policy.Actions ?? {}))
-        if (s === scope) route("POST", "actions/" + alias);
+        if (s.split("+").includes(scope)) {
+          route("POST", "actions/" + alias);
+          if (s.includes("+"))
+            el(
+              paths,
+              "small",
+              "",
+              t("Create+email") +
+                " · " +
+                t(
+                  s
+                    .split("+")
+                    .every((step) => granted(key, step) && configured[step])
+                    ? "Configured"
+                    : "Blocked",
+                ),
+            );
+        }
       curves();
     }
     pick(key);
