@@ -38,6 +38,7 @@ func (*delivery) Manifest() tonkago.BundleManifest {
 }
 
 type policy struct {
+	Revalidate               bool
 	Relations                []string
 	Actions                  map[string]string
 	Enabled                  bool

@@ -66,7 +66,7 @@ func (d *delivery) privateRoutes() []bundle.PublicRoute {
 					problem(w, status)
 					return
 				}
-				send(w, status, result)
+				respond(w, r, p, candidate, status, result)
 				return
 			}
 			problem(w, 405)

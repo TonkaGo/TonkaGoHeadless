@@ -111,6 +111,7 @@ try {
     ],
   });
   const policy = {
+    Revalidate:true,
     Files: [7],
     Email: mail.id,
     Variables: ["name"],
@@ -170,6 +171,8 @@ try {
   }
   const res = await get("documents/" + doc.id);
   assert.equal(res.status(), 200);
+  const tag=res.headers().etag; assert(tag); assert.match(res.headers()["cache-control"],/private/);
+  for(const [auth,status] of [[key,304],["",401]]){const cached=await req.get(root+"documents/"+doc.id,{headers:{Authorization:"Bearer "+auth,"If-None-Match":tag}}); assert.equal(cached.status(),status);}
   assert.equal((await res.json()).fields.headline.text, "Published");
   assert.equal(
     (await get("resolve?path=" + encodeURIComponent(doc.path))).status(),

@@ -172,6 +172,7 @@
     const name = input(c, "Name", app);
     name.disabled = !!app;
     const enabled = input(c, "Enabled", p.Enabled, "checkbox");
+    const cache = input(c,"Private revalidation",p.Revalidate,"checkbox");
     const values = {};
     function group(parent, items) {
       const line = el(parent, "div", "plugin-inline");
@@ -244,7 +245,7 @@
       el(content, "div", "plugin-actions"),
       "Save",
       async () => {
-        const Policy = { Enabled: enabled.checked, Scopes: allowed() };
+        const Policy = { Enabled: enabled.checked, Revalidate:cache.checked, Scopes: allowed() };
         for (const [key, read] of Object.entries(values)) Policy[key] = read();
         await request({
           Action: "save",
