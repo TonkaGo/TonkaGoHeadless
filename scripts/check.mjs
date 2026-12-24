@@ -1,0 +1,399 @@
+import { chromium } from "playwright-core";
+import { frontends } from "./frontends.mjs";
+import { execFileSync } from "node:child_process";
+import assert from "node:assert/strict";
+const base = "http://" + process.env.TONKAGO_BIND_ADDR;
+const browser = await chromium.launch({ headless: true });
+try {
+  const page = await browser.newPage({ baseURL: base, colorScheme: "light" });
+  page.setDefaultTimeout(5000);
+  const api = "/admin/api/v1",
+    admin = "/admin/plugins/headless",
+    root = "/b/headless/v1/api/";
+  const req = page.request;
+  let csrf = "";
+  async function call(url, data) {
+    const res = await req.fetch(url, {
+      method: data ? "POST" : "GET",
+      data,
+      headers: { "X-CSRF-Token": csrf },
+    });
+    if (!res.ok()) throw Error(url + " status " + res.status());
+    return res.json();
+  }
+  await call(api + "/auth/login", {
+    username: "admin",
+    password: process.env.TONKAGO_USER_PASSWORD,
+  });
+  csrf = (await call(api + "/auth/me")).csrf_token;
+  const role = await call(api + "/roles", {
+    name: "Delivery",
+    permissions: ["assets.upload"],
+    workspaces: [
+      ...["object", "asset"].map((element_type) => ({
+        element_type,
+        path_prefix: "/",
+        can_list: true,
+        can_view: true,
+        can_create: true,
+        can_save: true,
+      })),
+      {
+        element_type: "document",
+        path_prefix: "/",
+        can_list: true,
+        can_view: true,
+        can_save: true,
+        can_publish: true,
+      },
+    ],
+  });
+  await call(api + "/users/2/roles/" + role.id, {});
+  const site = (await call(api + "/documents/sites"))[0];
+  const doc = await call(api + "/documents", {
+    site_id: 1,
+    parent_id: 1,
+    key: "welcome",
+    type: "document",
+    template: "site/documents/default.html",
+    seo_title: "Welcome",
+  });
+  await call(api + "/documents/" + doc.id + "/publish", {
+    editables: [
+      { name: "headline", type: "input", data: { text: "Published" } },
+    ],
+  });
+  await call(api + "/documents/" + doc.id + "/save", {
+    editables: [{ name: "headline", type: "input", data: { text: "Draft" } }],
+  });
+  console.log("Published fixture", site.key, doc.language);
+  const nav = await page.goto(admin);
+  assert.equal(nav.status(), 200);
+  await page.locator(".studio-card").first().waitFor();
+  console.log("Studio", await page.locator("h2").allTextContents());
+  const cls = await call(api + "/classes", {
+    name: "ExampleEntry",
+    definition: {
+      fields: [
+        { name: "title", type: "input" },
+        { name: "internal", type: "input" },
+      ],
+    },
+  });
+  const folder = await call(api + "/objects", {
+    kind: "folder",
+    key: "entries",
+    parent_id: null,
+  });
+  const mail = await call(api + "/documents", {
+    site_id: 1,
+    parent_id: 1,
+    key: "notification",
+    type: "email",
+  });
+  const mailpath = api + "/documents/" + mail.id;
+  assert.equal(
+    (
+      await req.put(mailpath + "/settings", {
+        headers: { "X-CSRF-Token": csrf },
+        data: {
+          email_subject: "Delivery",
+          email_from: "sender@example.test",
+          email_to: "sink@example.test",
+        },
+      })
+    ).status(),
+    200,
+  );
+  await call(mailpath + "/publish", {
+    editables: [
+      { name: "body", type: "wysiwyg", data: { text: "<p>Contact</p>" } },
+    ],
+  });
+  const policy = {
+    Email: mail.id,
+    Variables: ["name"],
+    Actions: { contact: "create" },
+    Enabled: true,
+    Reader: 2,
+    Site: site.key,
+    Language: doc.language,
+    Documents: [doc.id],
+    Scopes: [
+      "documents",
+      "schema",
+      "preview",
+      "create",
+      "update",
+      "objects",
+      "assets",
+      "upload",
+      "email",
+    ],
+    Class: cls.key,
+    Parent: folder.id,
+    Folder: "/entries",
+    Write: ["title"],
+    Read: ["title"],
+    UploadFolder: "/images",
+    Fields: { headline: ["text"] },
+  };
+  await call(admin + "/api", { Action: "save", App: "Demo", Policy: policy });
+  await page.goto(admin + "?app=Demo");
+
+  await page.locator(".studio-select").first().waitFor();
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByText("Saved", { exact: true }).waitFor();
+  assert.equal((await call(admin + "/api")).apps[0].revision, 2);
+  await page.goto(admin + "?app=Demo");
+  await page.locator(".studio-select").first().waitFor();
+  if (process.env.CAPTURE === "yes")
+    await page.screenshot({ path: "docs/images/applications.png" });
+  await page.goto(admin + "/keys");
+  await page.locator("input[type=text]").first().fill("Server");
+  await page.locator("input[type=checkbox]").first().check();
+  await page.getByLabel("Requests per minute").fill("1000");
+  await page.locator("button.primary").click();
+  const key = await page.locator("input[readonly]").inputValue();
+  const get = (path) =>
+    req.get(root + path, { headers: { Authorization: "Bearer " + key } });
+  assert.equal((await req.get(root + "documents")).status(), 401);
+  assert.equal((await get("schema")).status(), 403);
+  for (const path of ["documents", "sitemap", "navigation"]) {
+    const rows = await (await get(path)).json();
+    assert.deepEqual(
+      rows.map((x) => x.id),
+      [doc.id],
+    );
+  }
+  const res = await get("documents/" + doc.id);
+  assert.equal(res.status(), 200);
+  assert.equal((await res.json()).fields.headline.text, "Published");
+  assert.equal(
+    (await get("resolve?path=" + encodeURIComponent(doc.path))).status(),
+    200,
+  );
+  assert.equal((await get("preview/" + doc.id)).status(), 403);
+  const preview = (
+    await call(admin + "/api", {
+      Action: "issue",
+      App: "Demo",
+      Label: "Preview",
+      Scopes: ["preview"],
+      Days: 1,
+    })
+  ).key;
+  const draft = await req.get(root + "preview/" + doc.id, {
+    headers: { Authorization: "Bearer " + preview },
+  });
+  assert.equal(draft.status(), 200);
+  assert.equal((await draft.json()).fields.headline.text, "Draft");
+  assert.equal(draft.headers()["cache-control"], "no-store");
+  const missingCSRF = await req.post(admin + "/api", {
+    data: { Action: "issue", App: "Demo" },
+  });
+  assert.equal(missingCSRF.status(), 403);
+  await frontends(browser, base + root, key, preview, doc.id);
+  const write = (
+    await call(admin + "/api", {
+      Action: "issue",
+      App: "Demo",
+      Label: "Write",
+      Scopes: ["create", "update", "objects", "assets", "upload", "email"],
+      Days: 1,
+    })
+  ).key;
+  const post = (route, data, method = "POST") =>
+    req.fetch(root + route, {
+      data,
+      method,
+      headers: { Authorization: "Bearer " + write },
+    });
+  assert.equal(
+    (await post("objects", { data: { internal: "private" } })).status(),
+    400,
+  );
+  assert.equal(
+    (
+      await post("actions/contact?dry_run=true", { data: { title: "Initial" } })
+    ).status(),
+    200,
+  );
+  const created = await post("objects", { data: { title: "Initial" } });
+  assert.equal(created.status(), 201, "create");
+  const entry = (await created.json()).id;
+  assert.equal(
+    (await post("objects/" + entry, undefined, "GET")).status(),
+    404,
+  );
+  assert.equal(
+    (
+      await post("objects/" + entry, { data: { title: "Updated" } }, "PATCH")
+    ).status(),
+    200,
+    "patch",
+  );
+  assert.equal((await post("assets", Buffer.from("invalid"))).status(), 415);
+  const img = await page.screenshot({ type: "png" });
+  const upload = await post("assets", img);
+  assert.equal(upload.status(), 201);
+  const asset = (await upload.json()).id;
+  assert.equal((await post("assets/" + asset, undefined, "GET")).status(), 404);
+  await call(admin + "/api", {
+    Action: "save",
+    App: "Demo",
+    Revision: 2,
+    Policy: { ...policy, Assets: [asset] },
+  });
+  assert.equal((await post("assets/" + asset, undefined, "GET")).status(), 200);
+  assert.equal(
+    (await (await post("assets", undefined, "GET")).json())[0].id,
+    asset,
+  );
+  const objPath = api + "/objects/" + entry;
+  const latest = await call(objPath);
+  assert.equal(latest.working_data.title, "Updated");
+  await call(objPath + "/publish", { base_version: latest.versions[0].number });
+  const live = await (await post("objects/" + entry, undefined, "GET")).json();
+  assert.deepEqual(live.data, { title: "Updated" });
+  assert.equal(
+    (await (await post("objects", undefined, "GET")).json())[0].id,
+    entry,
+  );
+  assert.equal(
+    (
+      await post("objects/" + entry, { data: { title: "Draft" } }, "PATCH")
+    ).status(),
+    200,
+  );
+  assert.equal(
+    (await (await post("objects/" + entry, undefined, "GET")).json()).data
+      .title,
+    "Updated",
+  );
+  assert.equal(
+    (
+      await post("emails", {
+        variables: { name: "Test" },
+        recipients: ["other@example.test"],
+      })
+    ).status(),
+    400,
+  );
+  assert.equal(
+    (await post("emails", { variables: { name: "Test" } })).status(),
+    200,
+    "send",
+  );
+  const inbox = await (
+    await fetch(process.env.MAILBOX + "/api/v1/messages")
+  ).json();
+  assert.equal(inbox.total, 1);
+  console.log("Object, local mail and image checks OK");
+  await page.goto(admin + "/keys");
+  await page.locator(".studio-plugin-grid").first().waitFor();
+  if (process.env.CAPTURE === "yes")
+    await page.screenshot({ path: "docs/images/keys.png" });
+  const small = (
+    await call(admin + "/api", {
+      Action: "issue",
+      App: "Demo",
+      Label: "Small",
+      PerMinute: 1,
+      Scopes: ["schema"],
+      Days: 1,
+    })
+  ).key;
+  const schemaKey = (
+    await call(admin + "/api", {
+      Action: "issue",
+      App: "Demo",
+      Label: "Schema",
+      Scopes: ["schema"],
+      Days: 1,
+    })
+  ).key;
+  const out = process.env.HEADLESS_TMP + "/types.ts";
+  execFileSync("bun", ["packages/cli/src/index.ts", out], {
+    env: {
+      PATH: process.env.PATH,
+      TONKAGO_API_URL: base + root,
+      TONKAGO_API_KEY: schemaKey,
+    },
+  });
+  const limited = () =>
+    req.get(root + "schema", { headers: { Authorization: "Bearer " + small } });
+  assert.equal((await limited()).status(), 200);
+  assert.equal((await limited()).status(), 429);
+  const restricted = (
+    await call(admin + "/api", {
+      Action: "issue",
+      App: "Demo",
+      Label: "Network",
+      Network: "192.0.2.0/24",
+      Scopes: ["schema"],
+      Days: 1,
+    })
+  ).key;
+  assert.equal(
+    (
+      await req.get(root + "schema", {
+        headers: {
+          Authorization: "Bearer " + restricted,
+          "X-Forwarded-For": "192.0.2.2",
+        },
+      })
+    ).status(),
+    403,
+  );
+  const info = await call(admin + "/api");
+  assert(!JSON.stringify(info).includes(key));
+  for (const path of ["/logs", "/explorer"]) {
+    await page.goto(admin + path);
+    await page
+      .locator(path === "/logs" ? ".studio-plugin-grid" : ".studio-select")
+      .first()
+      .waitFor();
+  }
+  const results = {};
+  const began = performance.now();
+  await Promise.all(
+    Array.from({ length: 12 }, async () => {
+      for (let i = 0; i < 30; i++) {
+        if (i % 10 === 0)
+          assert.equal((await req.get(api + "/auth/me")).status(), 200);
+        const response = await get("documents/" + doc.id);
+        results[response.status()] = (results[response.status()] || 0) + 1;
+        await response.dispose();
+      }
+    }),
+  );
+  console.log(
+    "360 requests",
+    results,
+    Math.round(performance.now() - began),
+    "ms",
+  );
+  assert(results[200] && results[429]);
+  assert(Object.keys(results).every((n) => ["200", "429", "503"].includes(n)));
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  assert.equal((await get("documents/" + doc.id)).status(), 200);
+  await call(admin + "/api", {
+    Action: "revoke",
+    App: "Demo",
+    ID: info.keys.find((k) => k.label === "Server").id,
+  });
+  assert.equal((await get("documents/" + doc.id)).status(), 401);
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  await call(admin + "/api", {
+    Action: "save",
+    App: "Demo",
+    Revision: 3,
+    Policy: { ...policy, Enabled: false },
+  });
+  assert.equal((await post("objects", undefined, "GET")).status(), 403);
+  console.log("Admin availability during load and application shutdown OK");
+  console.log("Delivery, limits, recovery, revocation OK");
+} finally {
+  await browser.close();
+}
