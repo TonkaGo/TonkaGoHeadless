@@ -1,0 +1,9 @@
+{
+  "name": "@tonkago/cli",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0-beta.2",
+  "dependencies": {
+    "@tonkago/headless": "workspace:*"
+  }
+}

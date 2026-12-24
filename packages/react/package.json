@@ -1,0 +1,16 @@
+{
+  "name": "@tonkago/react",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0-beta.2",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "@tonkago/headless": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.2"
+  }
+}
