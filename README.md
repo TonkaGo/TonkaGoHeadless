@@ -1,15 +1,15 @@
 # TonkaGoHeadless 0.1.0-beta.2
 
-Private beta of the compiled TonkaGo delivery bundle. Go 1.27.5, PostgreSQL 16
+Public beta of the optional TonkaGo content delivery bundle. Go 1.27.5, PostgreSQL 16
 and Studio RC 1. The pinned Core commit adds an optional interface for
 reading published documents. The stock RC 1 tag predates that interface.
-No SDK, binary, container or release has been published.
+The repository includes the SDK sources. npm packages and Docker images are unpublished.
 
 ## Try it
 
-1. Check out the private repository and use a Go workspace containing both
-   the project and this module. Keep the Core version in go.mod or a compatible
-   successor. The example command in cmd/check registers the bundle.
+1. In your Go project, run `go get github.com/TonkaGo/TonkaGoHeadless@v0.1.0-beta.2`.
+   Keep the Core dependency selected by Go or a compatible successor.
+   The example command in cmd/check registers the bundle.
 2. Import github.com/TonkaGo/TonkaGoHeadless as headless and add the following
    option to your existing application.
 
@@ -49,8 +49,8 @@ const page = await client.documents.resolve("/welcome");
 ```
 
 See the [developer guide](docs/development.md), [HTTP contract](openapi.json)
-and [verification report](docs/testing.md). The examples and packages are private
-Bun workspaces. No public package installation is required.
+and [verification report](docs/testing.md). The examples and packages use local
+Bun workspaces with registry publication disabled. No public package installation is required.
 
 ![Studio key manager](docs/images/keys.png)
 

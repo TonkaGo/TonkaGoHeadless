@@ -60,7 +60,7 @@ examples supply Hero and Text. The React client hook lives in
 @tonkago/react/client. Vue exports useDocument. Use a same-origin server
 adapter for client requests. The SDK rejects privileged keys in the browser.
 
-Each private application targets one site and language. Use separate
+Each application targets one site and language. Use separate
 applications for different audiences. Object folders and asset IDs are
 explicit shared resources. The site name does not automatically isolate them.
 
@@ -91,7 +91,7 @@ or creates after an ambiguous failure.
 Use Node 24.17 and Bun 1.4.5 with bun install --frozen-lockfile --ignore-scripts.
 Run bun scripts/create.mjs next my-site to copy a starter into examples/my-site.
 Available templates are next, nuxt, react and vue. Keep generated work inside
-the private workspace. With a schema key run bun packages/cli/src/index.ts
+the local workspace. With a schema key run bun packages/cli/src/index.ts
 types.ts to generate a new file of allowed property names and scalar types.
 It refuses to overwrite existing files.
 

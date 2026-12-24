@@ -1,6 +1,6 @@
-# Private development status
+# Development status
 
-- Keep the repository, SDKs and examples private. Verify repository visibility before every push.
+- The GitHub repository is public for the beta. Verify visibility before every push. Keep npm publication disabled. No Docker publishing.
 - Beta 2 on beta/integration pins the generic Core published-content RC branch. No merge into Core main.
 - Use the Studio RC plugin controls and English, German, French, Italian and Spanish labels.
 - Run the isolated suite in docs/testing.md. Keep credentials and project data outside the repository.

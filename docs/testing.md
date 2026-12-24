@@ -10,8 +10,8 @@ The developer demo and production site were not targets.
 Use the lockfile, Docker, a built Studio RC 1 and a clean shell.
 Set STUDIO_DIST to the absolute distribution path when Studio is outside
 the default sibling checkout. Set CAPTURE=yes only to refresh the English
-light-mode screenshots. CI runs the same browser checks with compiled
-Studio controls.
+light-mode screenshots. CI runs the same browser checks with the complete
+Studio build.
 
 ```sh
 go mod tidy -diff
@@ -31,7 +31,7 @@ bash scripts/check.sh
 
 ## Observed results
 
-* Nine Go tests and five SDK tests passed. Lint and dependency scans
+* Nine Go tests, a fuzz seed and five SDK tests passed. Lint and dependency scans
   returned no findings on the final local run. The workspace pins tar 8.2.0
   and minimatch 11.0.22 to remove advisories in transitive tooling.
 * The separate Core RC suite ran with a disposable PostgreSQL database

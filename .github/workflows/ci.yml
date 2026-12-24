@@ -1,5 +1,8 @@
 name: Beta
-on: [push, pull_request]
+on:
+  push:
+    branches: ["**"]
+  pull_request:
 permissions:
   contents: read
 concurrency:
@@ -39,7 +42,7 @@ jobs:
           ref: 9b175ce2ac9e0827d5a9fe12dc3a179b966a92ae
           path: .studio
           persist-credentials: false
-      - run: bun install --frozen-lockfile && bun scripts/build-plugin-ui.mjs
+      - run: bun install --frozen-lockfile && bun run build
         working-directory: .studio
       - run: node_modules/.bin/playwright-core install --with-deps chromium --only-shell
       - run: STUDIO_DIST="$PWD/.studio/dist" bash scripts/check.sh

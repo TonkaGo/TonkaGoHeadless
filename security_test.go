@@ -186,3 +186,24 @@ func TestContractAndLabels(t *testing.T) {
 		}
 	}
 }
+
+func FuzzProjection(f *testing.F) {
+	f.Add([]byte(`{"bricks":[{"type":"hero","id":"a","data":{"title":"ok","private":"hidden"}}]}`))
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		if len(raw) > 65536 {
+			return
+		}
+		var m data
+		if json.Unmarshal(raw, &m) != nil {
+			return
+		}
+		doc := serialize(&bundle.Document{ID: 1}, []bundle.Editable{{Name: "areas:body", Type: "block", Data: m}}, policy{Fields: map[string][]string{"brick:hero": {"title"}}})
+		for _, b := range doc["bricks"].([]data) {
+			for k := range b["fields"].(data) {
+				if k != "title" {
+					t.Fatal("unexpected field")
+				}
+			}
+		}
+	})
+}

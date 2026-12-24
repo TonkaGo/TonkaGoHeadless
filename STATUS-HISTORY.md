@@ -1,5 +1,9 @@
 # History
 
+### 2026-12-24 — Public beta approval
+
+The repository owner approved public GitHub distribution of the beta. The SDK sources ship in this repository. Registry publication remains disabled.
+
 ### 2026-12-24 — Beta 2
 
 Added Studio application management, scoped keys, API explorer, request log, live document delivery, draft preview, object writes, image uploads, email, named actions, signed publication notifications and four frontend examples. Local tests and scope are recorded in docs/testing.md.
