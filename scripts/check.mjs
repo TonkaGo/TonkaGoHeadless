@@ -111,6 +111,7 @@ try {
     ],
   });
   const policy = {
+    InlineDrafts: true,
     Origins: ["https://reader.example.test"],
     Revalidate: true,
     Files: [7],
@@ -401,6 +402,19 @@ try {
   await page
     .locator('a[href="/admin/documents/' + doc.id + '/preview"]')
     .waitFor();
+  await page.getByRole("button", { name: "Inline drafts" }).click();
+  await page.getByRole("button", { name: "Draft", exact: true }).click();
+  await page.locator(".draft-text").first().fill("Edited draft");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByText("Saved", { exact: true }).waitFor();
+  const changed = await req.get(root + "preview/" + doc.id, {
+    headers: { Authorization: "Bearer " + preview },
+  });
+  assert.equal((await changed.json()).fields.headline.text, "Edited draft");
+  assert.equal(
+    (await (await get("documents/" + doc.id)).json()).fields.headline.text,
+    "Published",
+  );
   const small = (
     await call(admin + "/api", {
       Action: "issue",

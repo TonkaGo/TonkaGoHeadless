@@ -63,8 +63,7 @@ images only. Object changes save drafts. Publishing remains a Studio operation.
 The preview reads a saved draft of an existing published page.
 
 Still outside this build are inline editing in external frontends,
-application-specific CORS, configurable
-multi-step workflows, persistent request analytics and distributed response
+arbitrary workflow chains, persistent request analytics and distributed response
 caching. Use a server integration for privileged operations.
 
 ## API map and logs
@@ -99,3 +98,12 @@ Allow explicit IDs in Studio and grant the files scope to the application
 and key. GET /b/headless/v1/api/files/{id} sends an uncached attachment up to
 5 MiB. Use client.files.get(id) on the server. No provider is enabled by default.
 Public image uploads remain public.
+
+## Isolated options
+
+All four options start disabled. The demo uses the previous feature branch.
+
+* **Inline drafts** adds an editor to the document and preview sections of the map when the application enables preview. Click a text value to edit it. The Studio session saves the working version with its base version. This covers approved text inputs, text areas and string values in bricks. It does not reproduce an external site's layout.
+* **HTTPS origins** accepts comma-separated exact origins such as https://reader.example.org. Leave empty to deny requests carrying an Origin header. The server checks the actual key's application even after a successful preflight. No cookies or wildcard origins are authorized. Keep keys on the server.
+* **Private revalidation** permits conditional reads with If-None-Match. The API checks rights and content again before a 304. Responses remain private. Preview, downloads, writes and errors stay uncached. The SDK continues to request no-store.
+* **Create and email** is an optional named action. Both permissions are required. POST a JSON object containing data and variables. Use dry_run=true to validate without writing or sending. The API checks the mail configuration and permissions before saving. A 201 response with sent=false means the draft exists and sending failed. Do not retry the whole action. Use the returned ID to reconcile the delivery.

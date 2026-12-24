@@ -1,4 +1,8 @@
 {
+"Close":["Schließen","Fermer","Chiudi","Cerrar"],
+"Inline drafts":["Entwürfe direkt bearbeiten","Modifier les brouillons","Modifica bozze","Editar borradores"],
+"Save draft":["Entwurf speichern","Enregistrer le brouillon","Salva bozza","Guardar borrador"],
+"No editable text":["Kein bearbeitbarer Text","Aucun texte modifiable","Nessun testo modificabile","Sin texto editable"],
 "Create+email":["Anlegen und E-Mail senden","Créer et envoyer un e-mail","Crea e invia email","Crear y enviar correo"],
 "HTTPS origins":["HTTPS-Ursprünge","Origines HTTPS","Origini HTTPS","Orígenes HTTPS"],
 "Private revalidation":["Privaten Cache validieren","Revalidation privée","Riconvalida privata","Revalidación privada"],

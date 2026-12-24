@@ -13,3 +13,4 @@ CI runs tests and builds only. Do not add private dependencies, credentials
 or project data. The optional published-content Core interface is reviewed
 separately on rc/published-content. The Go module pins its commit.
 The API map integration tests pin the Studio log filter commit in CI.
+Keep isolated options off the demo and release branches until separately reviewed.

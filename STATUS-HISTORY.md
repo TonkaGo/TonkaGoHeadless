@@ -1,4 +1,7 @@
 # History
+n### 2026-12-24 — Isolated application options
+
+Added opt-in private revalidation, strict origin matching, a create-and-notify workflow and Studio draft editing. Tested with local PostgreSQL and Mailpit.
 
 ### 2026-12-24 — API map and diagnostics
 

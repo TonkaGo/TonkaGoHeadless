@@ -1134,7 +1134,7 @@
     "/api/actions/{name}": {
       "post": {
         "summary": "POST actions/{name}",
-        "description": "Required scope is configured action.",
+        "description": "Named create, email or upload action. A create+email workflow requires both scopes. A 201 with sent=false means the object was saved. Do not repeat creation.",
         "security": [
           {
             "Key": []
@@ -1215,7 +1215,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
+                "anyOf": [
                   {
                     "type": "object",
                     "properties": {
@@ -1611,6 +1611,9 @@
             "type": "integer",
             "format": "int64",
             "minimum": 1
+          },
+          "sent": {
+            "type": "boolean"
           }
         },
         "required": [

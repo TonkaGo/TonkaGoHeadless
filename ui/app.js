@@ -171,6 +171,7 @@
       p = item?.policy || {};
     const name = input(c, "Name", app);
     name.disabled = !!app;
+    const inline = input(c, "Inline drafts", p.InlineDrafts, "checkbox");
     const enabled = input(c, "Enabled", p.Enabled, "checkbox");
     const cache = input(c, "Private revalidation", p.Revalidate, "checkbox");
     const values = {};
@@ -249,6 +250,7 @@
         const Policy = {
           Enabled: enabled.checked,
           Revalidate: cache.checked,
+          InlineDrafts: inline.checked,
           Scopes: allowed(),
         };
         for (const [key, read] of Object.entries(values)) Policy[key] = read();
@@ -434,6 +436,92 @@
       },
       true,
     );
+  }
+  async function editDraft(id, policy) {
+    const url = "/admin/api/v1/documents/" + id;
+    const res = await fetch(url + "?editables=working", { cache: "no-store" });
+    if (!res.ok) throw Error();
+    const doc = await res.json();
+    if (
+      !Number.isSafeInteger(doc.base_version) ||
+      !Array.isArray(doc.editables)
+    )
+      throw Error();
+    const dialog = el(document.body, "dialog", "draft-dialog");
+    dialog.onclose = () => dialog.remove();
+    el(dialog, "h2", "", doc.path || "#" + id);
+    const body = el(dialog, "article", "draft-body");
+    function fields(title, data, keys) {
+      for (const key of keys || []) {
+        if (!Object.hasOwn(data || {}, key) || typeof data[key] !== "string")
+          continue;
+        const label = el(body, "div", "studio-field");
+        el(label, "small", "", title + " · " + key);
+        const preview = el(label, "button", "draft-preview", data[key] || key);
+        preview.type = "button";
+        const text = el(label, "textarea", "draft-text");
+        text.setAttribute("aria-label", title + " · " + key);
+        text.hidden = true;
+        preview.onclick = () => {
+          text.hidden = !text.hidden;
+          if (!text.hidden) text.focus();
+        };
+        text.rows = key === "headline" ? 2 : 4;
+        text.value = data[key];
+        text.oninput = () => {
+          data[key] = text.value;
+          preview.textContent = text.value || key;
+        };
+      }
+    }
+    for (const row of doc.editables) {
+      if (["input", "textarea"].includes(row.type))
+        fields(
+          row.name,
+          row.data,
+          policy.Fields?.[row.name]?.filter((k) => k === "text"),
+        );
+      if (row.type === "block" && row.name.startsWith("areas:"))
+        for (const brick of row.data?.bricks || [])
+          fields(
+            brick.type,
+            brick.data,
+            policy.Fields?.["brick:" + brick.type],
+          );
+    }
+    const footer = el(dialog, "div", "plugin-actions");
+    action(footer, "Close", () => dialog.close());
+    if (body.childElementCount)
+      action(
+        footer,
+        "Save draft",
+        async () => {
+          const response = await fetch(url + "/save", {
+            method: "POST",
+            headers: {
+              "X-CSRF-Token": csrf,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              base_version: doc.base_version,
+              editables: doc.editables.map(({ name, type, data }) => ({
+                name,
+                type,
+                data,
+              })),
+            }),
+          });
+          if (!response.ok) {
+            el(dialog, "p", "", t("Check your settings and reload."));
+            return;
+          }
+          dialog.close();
+          message("Saved");
+        },
+        true,
+      );
+    else el(body, "p", "", t("No editable text"));
+    dialog.showModal();
   }
   function overview(current) {
     const section = card("API map", "account_tree");
@@ -650,6 +738,8 @@
         for (const id of policy.Documents || []) {
           if (!Number.isSafeInteger(id) || id < 1) continue;
           const row = el(paths, "div", "plugin-inline");
+          if (policy.InlineDrafts && policy.Scopes?.includes("preview"))
+            action(row, "Inline drafts", () => editDraft(id, policy));
           for (const [label, suffix] of [
             ["Edit", ""],
             ["Preview", "/preview"],

@@ -38,6 +38,7 @@ func (*delivery) Manifest() tonkago.BundleManifest {
 }
 
 type policy struct {
+	InlineDrafts             bool
 	Origins                  []string
 	Revalidate               bool
 	Relations                []string
