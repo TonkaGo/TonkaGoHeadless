@@ -62,7 +62,40 @@ Asset metadata controls do not restrict the public file server. Upload public
 images only. Object changes save drafts. Publishing remains a Studio operation.
 The preview reads a saved draft of an existing published page.
 
-Still outside this build are visual in-context editing, nested relation
-expansion, private file delivery, application-specific CORS, configurable
+Still outside this build are inline editing in external frontends,
+application-specific CORS, configurable
 multi-step workflows, persistent request analytics and distributed response
 caching. Use a server integration for privileged operations.
+
+## API map and logs
+
+![Example application with a selected key and scope](docs/images/map.png)
+
+Choose an application, a key and a scope to see matching HTTP routes and
+named actions. The map describes configuration. Live requests also check
+reader permissions, quotas, network restrictions and current content.
+For documents, open the native Studio editor or preview in a separate tab.
+Those links use the Studio session. They never carry an API key.
+
+The Studio error log lists all sources by default. Select System or a bundle
+to narrow the list. Headless reports failures using operation names and HTTP
+status codes. Repeated reports for the same operation and status are grouped
+for ten seconds. The next report includes suppressed occurrences. A final
+quiet period can leave a suppressed count unreported. This is diagnostic
+logging, unsuitable for exact request counts. Events and email stay separate.
+
+## Relations and private files
+
+Enter up to eight relation field names in Relations. Each eligible object
+can return related records under `relations[field]` as an array. Expansion
+uses the same reader, published state, class, folder and scalar allowlist.
+It skips cycles and stops at two levels or 40 lookups per response.
+A missing relation cannot be interpreted as proof that no link exists.
+
+For private downloads supply a reader-aware `Config.PrivateFile` function.
+It must check the reader against your private store before returning bytes.
+Return nil for denied or missing IDs. Keep data outside public directories.
+Allow explicit IDs in Studio and grant the files scope to the application
+and key. GET /b/headless/v1/api/files/{id} sends an uncached attachment up to
+5 MiB. Use client.files.get(id) on the server. No provider is enabled by default.
+Public image uploads remain public.

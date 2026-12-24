@@ -11,6 +11,7 @@
     "documents",
     "preview",
     "assets",
+    "files",
     "upload",
     "objects",
     "create",
@@ -229,7 +230,9 @@
       ["Folder", "Folder path"],
     ]);
     group(objects, [
+      ["Files", "Private file IDs", "ids"],
       ["Read", "Read fields", "list"],
+      ["Relations", "Relations", "list"],
       ["Write", "Write fields", "list"],
     ]);
     group(card("Email", "mail"), [
@@ -426,10 +429,257 @@
       true,
     );
   }
+  function overview(current) {
+    const section = card("API map", "account_tree");
+    const toolbar = el(section, "div", "plugin-inline map-toolbar");
+    const app = choose(toolbar, current, false);
+    function link(target, title) {
+      const a = el(toolbar, "a", "", t(title));
+      a.href = base + target + (app ? "?app=" + encodeURIComponent(app) : "");
+    }
+    if (!app) {
+      link("", "New application");
+      return;
+    }
+    const policy = state.apps.find((a) => a.name === app).policy;
+    const keys = (state.keys ?? []).filter((k) => k.app === app);
+    const names = (s) => t(s[0].toUpperCase() + s.slice(1));
+    const label = el(
+      toolbar,
+      "strong",
+      "",
+      policy.Site + " / " + policy.Language,
+    );
+    if (!policy.Enabled) label.textContent += " · " + t("Disabled");
+    link("", "Applications");
+    link("/keys", "API keys");
+    el(
+      section,
+      "p",
+      "hint",
+      t(
+        "Select a key and permission. The server also checks user rights, network, limits and content availability.",
+      ),
+    );
+    const graph = el(section, "div", "api-map");
+    const lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    lines.setAttribute("aria-hidden", "true");
+    graph.append(lines);
+    function column(title) {
+      const list = el(graph, "div", "map-col");
+      el(list, "h3", "", t(title));
+      return list;
+    }
+    const left = column("API keys"),
+      middle = column("Permissions"),
+      right = column("Endpoints");
+    const keyList = el(left, "div", "map-key-list");
+    const summary = el(right, "div", "map-summary");
+    summary.setAttribute("aria-live", "polite");
+    const paths = el(right, "div", "map-paths");
+    const keyButtons = new Map(),
+      scopeButtons = new Map();
+    const clock = Date.now() - Date.parse(state.asOf);
+    function reason(k) {
+      if (k.revoked) return "Revoked";
+      if (Date.parse(k.expires) <= Date.now() - clock) return "Expired";
+      if (!policy.Enabled) return "Disabled";
+      return "";
+    }
+    function granted(k, s) {
+      return (
+        k && !reason(k) && k.scopes.includes(s) && policy.Scopes?.includes(s)
+      );
+    }
+    const configured = {
+      documents: policy.Documents?.length,
+      preview: policy.Documents?.length,
+      files: policy.Files?.length,
+      assets: policy.Assets?.length,
+      objects: policy.Class && policy.Parent && policy.Folder,
+      create:
+        policy.Class && policy.Parent && policy.Folder && policy.Write?.length,
+      update:
+        policy.Class && policy.Parent && policy.Folder && policy.Write?.length,
+      upload: policy.UploadFolder && policy.UploadFolder !== "/",
+      email: policy.Email,
+      schema: true,
+    };
+    const targets = {
+      documents: (policy.Documents || []).map((id) => "#" + id).join(", "),
+      preview: (policy.Documents || []).map((id) => "#" + id).join(", "),
+      files: (policy.Files || []).join(", "),
+      assets: (policy.Assets || []).map((id) => "#" + id).join(", "),
+      upload: policy.UploadFolder,
+      objects: [policy.Class, policy.Folder, ...(policy.Read || [])].join(
+        " · ",
+      ),
+      create: [policy.Class, policy.Folder, ...(policy.Write || [])].join(
+        " · ",
+      ),
+      email: "#" + policy.Email,
+      schema: "/schema",
+    };
+    targets.update = targets.create;
+    let key =
+      keys.find((k) => granted(k, "documents")) ??
+      keys.find((k) => !reason(k)) ??
+      keys[0];
+    let scope = "documents";
+    function pick(k) {
+      key = k;
+      if (!granted(k, scope))
+        scope =
+          scopes.find((s) => granted(k, s)) ?? k?.scopes?.[0] ?? "documents";
+      draw();
+    }
+    if (!keys.length) el(keyList, "p", "hint", t("No API keys"));
+    for (const k of keys) {
+      const b = el(keyList, "button", "map-key");
+      b.type = "button";
+      el(b, "strong", "", k.label);
+      el(
+        b,
+        "small",
+        "",
+        "#" +
+          k.id +
+          " · " +
+          k.per_minute +
+          " / min" +
+          (k.client_network ? " · " + k.client_network : ""),
+      );
+      b.onclick = () => pick(k);
+      keyButtons.set(k, b);
+    }
+    for (const s of scopes) {
+      const b = el(middle, "button", "map-scope");
+      b.type = "button";
+      b.dataset.scope = s;
+      el(b, "span", "material-symbol");
+      el(b, "span", "", names(s));
+      b.onclick = () => {
+        scope = s;
+        draw();
+      };
+      scopeButtons.set(s, b);
+    }
+    function connect(from, to, active) {
+      const root = graph.getBoundingClientRect(),
+        a = from.getBoundingClientRect(),
+        b = to.getBoundingClientRect();
+      const x = a.right - root.left,
+        y = a.top + a.height / 2 - root.top,
+        end = b.left - root.left,
+        h = b.top + b.height / 2 - root.top;
+      if (end <= x) return;
+      const path = document.createElementNS(lines.namespaceURI, "path");
+      const mid = (x + end) / 2;
+      path.setAttribute("d", `M${x},${y} C${mid},${y} ${mid},${h} ${end},${h}`);
+      if (active) path.classList.add("map-active");
+      lines.append(path);
+    }
+    function curves() {
+      lines.replaceChildren();
+      const from = keyButtons.get(key);
+      if (!from) return;
+      const bounds = keyList.getBoundingClientRect(),
+        rect = from.getBoundingClientRect();
+      if (rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1) {
+        for (const [s, b] of scopeButtons)
+          if (granted(key, s)) connect(from, b, s === scope);
+      }
+      if (granted(key, scope) && configured[scope])
+        connect(scopeButtons.get(scope), summary, true);
+    }
+    function draw() {
+      for (const [k, b] of keyButtons) {
+        b.setAttribute("aria-pressed", String(k === key));
+        b.classList.toggle("map-blocked", !!reason(k));
+        b.firstChild.textContent =
+          k.label + (reason(k) ? " · " + t(reason(k)) : "");
+      }
+      for (const [s, b] of scopeButtons) {
+        b.setAttribute("aria-pressed", String(scope === s));
+        const allowed = granted(key, s);
+        b.dataset.access = allowed
+          ? configured[s]
+            ? "granted"
+            : "incomplete"
+          : "blocked";
+        b.firstChild.textContent = allowed
+          ? configured[s]
+            ? "check_circle"
+            : "warning"
+          : "lock";
+        b.setAttribute(
+          "aria-label",
+          names(s) +
+            " · " +
+            t(
+              allowed
+                ? configured[s]
+                  ? "Configured"
+                  : "Incomplete"
+                : "Blocked",
+            ),
+        );
+      }
+      paths.replaceChildren();
+      summary.replaceChildren();
+      const why = !key
+        ? "No API keys"
+        : reason(key) ||
+          (!policy.Scopes?.includes(scope)
+            ? "Disabled for application"
+            : !key.scopes.includes(scope)
+              ? "Not granted to key"
+              : !configured[scope]
+                ? "Incomplete"
+                : "Configured");
+      summary.dataset.access = why === "Configured" ? "granted" : "blocked";
+      el(summary, "strong", "", names(scope) + " · " + t(why));
+      if (configured[scope]) el(summary, "small", "", targets[scope]);
+      if (scope === "preview" || scope === "documents") {
+        for (const id of policy.Documents || []) {
+          if (!Number.isSafeInteger(id) || id < 1) continue;
+          const row = el(paths, "div", "plugin-inline");
+          for (const [label, suffix] of [
+            ["Edit", ""],
+            ["Preview", "/preview"],
+          ]) {
+            const link = el(row, "a", "", t(label) + " #" + id);
+            link.href = "/admin/documents/" + id + suffix;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+          }
+        }
+      }
+      el(paths, "code", "map-base", api);
+      function route(method, path) {
+        const row = el(paths, "div", "map-endpoint");
+        el(row, "b", "", method);
+        el(row, "code", "", path);
+      }
+      for (const op of state.routes)
+        if (op.scope === scope) route(op.method, op.path);
+      for (const [alias, s] of Object.entries(policy.Actions ?? {}))
+        if (s === scope) route("POST", "actions/" + alias);
+      curves();
+    }
+    pick(key);
+    new ResizeObserver(curves).observe(graph);
+    keyList.addEventListener("scroll", curves, { passive: true });
+    const timer = setInterval(() => {
+      if (!document.hidden) draw();
+    }, 30000);
+    addEventListener("pagehide", () => clearInterval(timer), { once: true });
+  }
   async function start() {
     const nav = document.querySelector("nav");
     let render = apps;
     for (const [suffix, title, icon, fn] of [
+      ["/map", "API map", "account_tree", overview],
       ["", "Applications", "apps", apps],
       ["/keys", "API keys", "key", keys],
       ["/explorer", "API explorer", "api", explorer],

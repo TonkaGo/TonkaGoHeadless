@@ -2,7 +2,7 @@ module github.com/TonkaGo/TonkaGoHeadless
 
 go 1.27.5
 
-require github.com/TonkaGo/TonkaGoCore v1.0.0-rc.1.0.20261224093217-a0de33f2f168
+require github.com/TonkaGo/TonkaGoCore v1.0.0-rc.1.0.20261224102228-eeab204e96fd
 
 require (
 	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.28 // indirect

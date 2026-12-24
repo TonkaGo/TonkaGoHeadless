@@ -28,6 +28,7 @@ export interface Entry<T = Fields> {
   id: number;
   class: string;
   data: T;
+  relations?: Record<string, Entry<T>[]>;
 }
 export class DeliveryError extends Error {
   constructor(
@@ -80,6 +81,7 @@ export function createClient(options: {
     });
     if (!res.ok)
       throw new DeliveryError(res.status, res.headers.get("Retry-After"));
+    if (route.startsWith("files/")) return (await res.blob()) as T;
     return res.json();
   }
   function id(n: number) {
@@ -105,6 +107,7 @@ export function createClient(options: {
       update: (n: number, data: Fields) =>
         request<{ id: number }>("objects/" + id(n), "PATCH", { data }),
     },
+    files: { get: (n: number) => request<Blob>("files/" + id(n)) },
     assets: {
       get: (n: number) => request<Asset>("assets/" + id(n)),
       list: (page = 1) => request<Asset[]>("assets?page=" + id(page)),

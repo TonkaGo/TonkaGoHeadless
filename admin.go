@@ -3,8 +3,10 @@ package headless
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"embed"
 	"encoding/json"
+	"errors"
 	"html/template"
 	"io"
 	"io/fs"
@@ -28,7 +30,7 @@ var ui embed.FS
 func (*delivery) Migrations() fs.FS { return migrations.FS }
 func (*delivery) Manifest() tonkago.BundleManifest {
 	m := tonkago.BundleManifest{Key: "headless", Name: "TonkaGoHeadless", Version: "0.1.0-beta.2", Permissions: []string{"headless.manage"}, PermissionCatalog: []tonkago.BundlePermission{{Key: "headless.manage", Label: "Manage delivery applications"}}, Navigation: []tonkago.BundleNavigationItem{{Key: "headless", Label: "Headless", Icon: "api", Route: admin, Sidebar: true, Group: "structure"}}}
-	for _, p := range []string{"", "/keys", "/explorer", "/logs", "/app.js", "/api"} {
+	for _, p := range []string{"", "/keys", "/explorer", "/logs", "/map", "/map.css", "/app.js", "/api"} {
 		m.Routes = append(m.Routes, tonkago.BundleRoute{Method: "GET", Path: admin + p})
 	}
 	m.Routes = append(m.Routes, tonkago.BundleRoute{Method: "POST", Path: admin + "/api"})
@@ -36,20 +38,21 @@ func (*delivery) Manifest() tonkago.BundleManifest {
 }
 
 type policy struct {
-	Actions           map[string]string
-	Enabled           bool
-	Reader            int64
-	Site, Language    string
-	Documents, Assets []int64
-	Fields            map[string][]string
-	Scopes            []string
-	Class             string
-	Parent            int64
-	Folder            string
-	Read, Write       []string
-	UploadFolder      string
-	Email             int64
-	Variables         []string
+	Relations                []string
+	Actions                  map[string]string
+	Enabled                  bool
+	Reader                   int64
+	Site, Language           string
+	Documents, Assets, Files []int64
+	Fields                   map[string][]string
+	Scopes                   []string
+	Class                    string
+	Parent                   int64
+	Folder                   string
+	Read, Write              []string
+	UploadFolder             string
+	Email                    int64
+	Variables                []string
 }
 type command struct {
 	PerMinute          int
@@ -78,7 +81,13 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec.DisallowUnknownFields()
 	return dec.Decode(v) == nil && dec.Decode(new(any)) == io.EOF
 }
-func (d *delivery) AdminHandler() http.Handler { return http.HandlerFunc(d.manage) }
+func (d *delivery) AdminHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c := &capture{ResponseWriter: w, status: 200}
+		d.manage(c, r)
+		d.traffic.report(r.Context(), "management", c.status)
+	})
+}
 func (d *delivery) manage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -95,8 +104,18 @@ func (d *delivery) manage(w http.ResponseWriter, r *http.Request) {
 		problem(w, 403)
 		return
 	}
-	if r.Method == "GET" && (r.URL.Path == admin || r.URL.Path == admin+"/keys" || r.URL.Path == admin+"/explorer" || r.URL.Path == admin+"/logs") {
+	if r.Method == "GET" && (r.URL.Path == admin || r.URL.Path == admin+"/keys" || r.URL.Path == admin+"/explorer" || r.URL.Path == admin+"/logs" || r.URL.Path == admin+"/map") {
 		d.page(w, r)
+		return
+	}
+	if r.Method == "GET" && r.URL.Path == admin+"/map.css" {
+		raw, e := ui.ReadFile("ui/map.css")
+		if e != nil {
+			problem(w, 500)
+			return
+		}
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		_, _ = w.Write(raw)
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == admin+"/app.js" {
@@ -129,6 +148,12 @@ func (d *delivery) manage(w http.ResponseWriter, r *http.Request) {
 		}
 		raw["classes"] = classes
 		raw["logs"] = d.traffic.recent()
+		routes := []data{}
+		for _, op := range operations() {
+			routes = append(routes, data{"method": op.method, "path": op.route, "scope": op.scope})
+		}
+		raw["routes"] = routes
+		raw["asOf"] = time.Now().UTC()
 		send(w, 200, raw)
 		return
 	}
@@ -225,6 +250,9 @@ func (d *delivery) authorize(r *http.Request, scope string) (policy, bundle.Acce
 	var id int64
 	ctx := r.Context()
 	err := d.host.DB().QueryRow(ctx, `SELECT k.id,k.scopes,a.policy,k.client_network FROM headless_keys k JOIN headless_apps a ON a.name=k.app WHERE k.digest=$1 AND NOT k.revoked AND k.expires>now()`, hash[:]).Scan(&id, &scopes, &p, &network)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return p, a, 503
+	}
 	if err != nil {
 		return p, a, 401
 	}

@@ -2,6 +2,7 @@
 package headless
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"net/http"
@@ -14,6 +15,9 @@ import (
 )
 
 type Config struct {
+	// PrivateFile resolves opaque IDs under the supplied reader's rights.
+	// Return nil for inaccessible files. Never resolve public asset paths here.
+	PrivateFile    func(context.Context, bundle.Access, int64) []byte
 	Webhook        Webhook
 	Limits         Limits
 	ReaderID       int64
@@ -53,6 +57,7 @@ func (d *delivery) protect(next http.HandlerFunc) http.HandlerFunc {
 		log := &capture{ResponseWriter: w, status: 200}
 		w = log
 		defer func() {
+			d.traffic.report(r.Context(), operationName(r), log.status)
 			d.traffic.append(record{Time: start.UTC(), Route: r.Pattern, Status: log.status, Milliseconds: time.Since(start).Milliseconds()})
 		}()
 		w.Header().Set("X-Content-Type-Options", "nosniff")

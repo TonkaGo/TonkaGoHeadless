@@ -29,12 +29,23 @@ func (d *delivery) validClass(ctx context.Context, a bundle.Access, p policy) bo
 			return false
 		}
 		allowed := map[string]bool{}
+		relations := map[string]bool{}
 		for _, f := range detail.Fields {
 			switch f.Type {
+			case "relation", "relations":
+				relations[f.Name] = !f.Localized
 			case "input", "textarea", "number", "numeric", "checkbox", "boolean", "select", "date", "datetime", "time", "email":
 				if !f.Localized && (!f.Locked || !slices.Contains(p.Write, f.Name)) {
 					allowed[f.Name] = true
 				}
+			}
+		}
+		if len(p.Relations) > 8 {
+			return false
+		}
+		for _, key := range p.Relations {
+			if !relations[key] {
+				return false
 			}
 		}
 		for _, field := range slices.Concat(p.Read, p.Write) {

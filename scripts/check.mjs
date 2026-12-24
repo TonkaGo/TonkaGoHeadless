@@ -111,6 +111,7 @@ try {
     ],
   });
   const policy = {
+    Files: [7],
     Email: mail.id,
     Variables: ["name"],
     Actions: { contact: "create" },
@@ -127,6 +128,7 @@ try {
       "update",
       "objects",
       "assets",
+      "files",
       "upload",
       "email",
     ],
@@ -199,7 +201,15 @@ try {
       Action: "issue",
       App: "Demo",
       Label: "Write",
-      Scopes: ["create", "update", "objects", "assets", "upload", "email"],
+      Scopes: [
+        "files",
+        "create",
+        "update",
+        "objects",
+        "assets",
+        "upload",
+        "email",
+      ],
       Days: 1,
     })
   ).key;
@@ -219,6 +229,12 @@ try {
     ).status(),
     200,
   );
+  assert.equal((await get("files/7")).status(), 403);
+  assert.equal((await post("files/9", undefined, "GET")).status(), 404);
+  const file = await post("files/7", undefined, "GET");
+  assert.equal(await file.text(), "fixture");
+  assert.equal(file.headers()["cache-control"], "no-store");
+  assert.equal(file.headers()["content-disposition"], "attachment");
   const created = await post("objects", { data: { title: "Initial" } });
   assert.equal(created.status(), 201, "create");
   const entry = (await created.json()).id;
@@ -294,6 +310,20 @@ try {
   await page.locator(".studio-plugin-grid").first().waitFor();
   if (process.env.CAPTURE === "yes")
     await page.screenshot({ path: "docs/images/keys.png" });
+  await page.goto(admin + "/map");
+  await page.locator(".map-key").filter({ hasText: "Write" }).click();
+  await page.locator("button[data-scope=create]").click();
+  await page
+    .locator(".map-endpoint")
+    .filter({ hasText: "actions/contact" })
+    .waitFor();
+  if (process.env.CAPTURE_MAP === "yes")
+    await page.screenshot({ path: "docs/images/map.png" });
+  await page.locator("button[data-scope=documents]").click();
+  await page.locator('a[href="/admin/documents/' + doc.id + '"]').waitFor();
+  await page
+    .locator('a[href="/admin/documents/' + doc.id + '/preview"]')
+    .waitFor();
   const small = (
     await call(admin + "/api", {
       Action: "issue",
@@ -355,6 +385,28 @@ try {
       .first()
       .waitFor();
   }
+  if (Number(process.env.SOAK_SECONDS) > 0) {
+    const stop = performance.now() + 1000 * Number(process.env.SOAK_SECONDS);
+    let cycles = 0;
+    const counts = {};
+    while (performance.now() < stop) {
+      const responses = await Promise.all(
+        Array.from({ length: 8 }, () => get("documents/" + doc.id)),
+      );
+      for (const response of responses) {
+        const code = response.status();
+        assert([200, 429, 503].includes(code));
+        counts[code] = (counts[code] || 0) + 1;
+        await response.dispose();
+      }
+      await call(api + "/auth/me");
+      cycles++;
+      await page.waitForTimeout(1000);
+    }
+    console.log("Soak", cycles, counts);
+    await page.waitForTimeout(61000);
+    assert.equal((await get("documents/" + doc.id)).status(), 200);
+  }
   const results = {};
   const began = performance.now();
   await Promise.all(
@@ -378,6 +430,28 @@ try {
   assert(Object.keys(results).every((n) => ["200", "429", "503"].includes(n)));
   await new Promise((resolve) => setTimeout(resolve, 1200));
   assert.equal((await get("documents/" + doc.id)).status(), 200);
+  await page.waitForTimeout(5500);
+  const filtered = await call(api + "/error-log?origin=bundle:headless");
+  assert(filtered.bundles.includes("headless") && filtered.errors.length);
+  assert(filtered.errors.every((row) => row.details.bundle === "headless"));
+  assert(
+    (await call(api + "/error-log?origin=system")).errors.every(
+      (row) => !row.details?.bundle,
+    ),
+  );
+  assert(
+    Array.isArray((await call(api + "/event-log?include_bundles=1")).bundles),
+  );
+  for (const [path, label] of [
+    ["error-log", "All sources"],
+    ["event-log", "All bundles"],
+  ]) {
+    await page.goto("/admin/" + path);
+    await page.getByText(label, { exact: true }).first().click();
+    if (path === "error-log")
+      await page.getByRole("option", { name: /headless/ }).click();
+    else await page.keyboard.press("Escape");
+  }
   await call(admin + "/api", {
     Action: "revoke",
     App: "Demo",

@@ -18,7 +18,7 @@ func operations() []operation {
 	return []operation{
 		{"POST", "actions/{name}", "action"},
 		{"GET", "documents/{id}", "documents"}, {"GET", "resolve", "documents"}, {"GET", "documents", "documents"}, {"GET", "navigation", "documents"}, {"GET", "sitemap", "documents"}, {"GET", "preview/{id}", "preview"},
-		{"GET", "schema", "schema"}, {"GET", "assets/{id}", "assets"}, {"GET", "assets", "assets"}, {"POST", "assets", "upload"},
+		{"GET", "files/{id}", "files"}, {"GET", "schema", "schema"}, {"GET", "assets/{id}", "assets"}, {"GET", "assets", "assets"}, {"POST", "assets", "upload"},
 		{"GET", "objects", "objects"}, {"GET", "objects/{id}", "objects"}, {"POST", "objects", "create"}, {"PATCH", "objects/{id}", "update"}, {"POST", "emails", "email"},
 	}
 }
@@ -42,6 +42,23 @@ func (d *delivery) privateRoutes() []bundle.PublicRoute {
 				}
 				if status != 200 {
 					problem(w, status)
+					return
+				}
+				if candidate.scope == "files" {
+					id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+					if err != nil || id <= 0 || !slices.Contains(p.Files, id) || d.cfg.PrivateFile == nil {
+						problem(w, 404)
+						return
+					}
+					raw := d.cfg.PrivateFile(r.Context(), a, id)
+					if len(raw) == 0 || len(raw) > 5<<20 {
+						problem(w, 404)
+						return
+					}
+					w.Header().Set("Content-Type", "application/octet-stream")
+					w.Header().Set("Content-Disposition", "attachment")
+					w.Header().Set("Content-Security-Policy", "sandbox")
+					_, _ = w.Write(raw)
 					return
 				}
 				result, status := d.execute(r, w, p, a, candidate)
@@ -220,9 +237,7 @@ func (d *delivery) execute(r *http.Request, w http.ResponseWriter, p policy, a b
 	if op.scope == "create" || op.scope == "update" {
 		return d.writeObject(r, w, p, a, id)
 	}
-	render := func(o bundle.Object) data {
-		return data{"id": o.ID, "class": o.ClassKey, "data": project(o.Data, p.Read)}
-	}
+	render := renderer(p, func(id int64) (*bundle.Object, error) { return d.host.GetObject(ctx, a, id) })
 	if id > 0 {
 		o, e := d.host.GetObject(ctx, a, id)
 		if e != nil || o == nil || !o.Published || o.ClassKey != p.Class || path.Dir(o.Path) != p.Folder {

@@ -70,3 +70,18 @@ request succeeded after 1.2 seconds. The revoked credential then returned
 The numbers describe a short burst on one machine. They do not establish
 maximum throughput, long-run memory behaviour, resilience across replicas
 or behaviour under production proxy and network conditions.
+
+## Sustained checks and audit handoff
+
+Run SOAK_SECONDS=180 bash scripts/check.sh after the builds. Each cycle
+sends eight parallel requests and checks the Studio session. The isolated
+run on 2026-12-24 completed 178 cycles with 444 successful deliveries and
+980 quota responses. Studio remained available and delivery recovered
+after 61 seconds. This is a multi-window sample, not a capacity estimate.
+
+An independent reviewer should repeat the checks with a fresh database,
+verify reader restrictions at every relation hop, inspect private storage
+access and compare the visible event bundle keys across restricted roles.
+Inspect log output for identifiers and verify that no credentials, request
+bodies or query strings appear. Record the commit and test environment.
+The included automated checks do not constitute independent review.

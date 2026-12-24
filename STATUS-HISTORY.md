@@ -1,5 +1,10 @@
 # History
 
+### 2026-12-24 — API map and diagnostics
+
+Tested the map, log filters, private file callback, limited relation traversal and quota recovery in isolation.
+
+
 ### 2026-12-24 — Public beta approval
 
 The repository owner approved public GitHub distribution of the beta. The SDK sources ship in this repository. Registry publication remains disabled.
