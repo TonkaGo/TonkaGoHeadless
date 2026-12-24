@@ -67,7 +67,7 @@ func (d *delivery) protect(next http.HandlerFunc) http.HandlerFunc {
 			w.WriteHeader(status)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 		}
-		if !d.guard.allow(r.RemoteAddr) {
+		if !d.guard.allow(d.clientAddress(r)) {
 			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(60/d.guard.rate))))
 			fail(429, "rate_limited")
 			return

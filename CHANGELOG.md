@@ -1,5 +1,10 @@
 # Change log
 
+## Unreleased
+
+- Count the quota per visitor and check the network of a key by the visitor address behind a trusted proxy. Before, all visitors behind a proxy shared one quota. Set TONKAGO_TRUSTED_PROXIES.
+- End slow uploads and downloads after 30 seconds. One key uses at most half of the concurrent requests.
+
 ## v0.1.0-beta.3
 
 - Trace key permissions and endpoint configuration on the API map.

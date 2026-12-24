@@ -6,7 +6,6 @@ import (
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
-	"io"
 	"net/http"
 	"path"
 	"strings"
@@ -77,9 +76,9 @@ func (d *delivery) upload(r *http.Request, w http.ResponseWriter, p policy, a bu
 	if !ok || !strings.HasPrefix(p.UploadFolder, "/") || p.UploadFolder == "/" || path.Clean(p.UploadFolder) != p.UploadFolder {
 		return nil, 403
 	}
-	raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 5<<20))
-	if e != nil {
-		return nil, 413
+	raw, status := readBody(w, r, 5<<20, transferTime)
+	if status != http.StatusOK {
+		return nil, status
 	}
 	c, format, e := image.DecodeConfig(bytes.NewReader(raw))
 	if e != nil || (format != "png" && format != "jpeg") || c.Width <= 0 || c.Height <= 0 || c.Width > 8192 || c.Height > 8192 || c.Width*c.Height > 12000000 {

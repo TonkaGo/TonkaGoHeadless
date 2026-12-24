@@ -1,4 +1,9 @@
 # History
+
+### 2026-12-24 — Audit fixes
+
+Quotas and key networks use the visitor address from bundle.ClientAddressHost. Slow transfers end after 30 seconds and one key holds at most half of the slots. Requires the Core branch fix/client-address.
+
 n### 2026-12-24 — Delivery benchmark
 
 Measured 14,400 validated reads at three concurrency levels and repeated with eight concurrent reads. Repeated with 40 text bricks and 52,590 bytes per response. Default application limits unchanged.

@@ -28,6 +28,9 @@ type capture struct {
 	status int
 }
 
+// Unwrap lets http.ResponseController reach the connection.
+func (c *capture) Unwrap() http.ResponseWriter { return c.ResponseWriter }
+
 func (c *capture) WriteHeader(status int) { c.status = status; c.ResponseWriter.WriteHeader(status) }
 func (t *traffic) append(row record) {
 	t.mu.Lock()

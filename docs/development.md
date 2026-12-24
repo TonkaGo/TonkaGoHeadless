@@ -10,8 +10,8 @@ Only the bundle migration tables store policies, key hashes and counters.
 
 Application configuration is versioned. A concurrent save returns 409.
 Reload and reconcile your edits. Disable the application to block all its
-keys. A key is further restricted to issued scopes, an optional CIDR and an
-expiry date. Regular keys last 1–365 days. Rotate by issuing the replacement,
+keys. A key is further restricted to issued scopes, an optional CIDR
+(192.0.2.5/32 for a single address), a quota per minute and an expiry date. Regular keys last 1–365 days. Rotate by issuing the replacement,
 switching callers, then revoking the old key. Revoke unused keys before
 expanding field access. Existing keys inherit changes within their scopes.
 
@@ -132,8 +132,13 @@ The sender uses the Core public client, rejects local targets and follows no red
   4096 hashed slots, IPv4 addresses or IPv6 /64 networks. Collisions share
   capacity. The per-key counter uses PostgreSQL and a fixed one-minute period.
 * A saturated process returns 503 with Retry-After. The default concurrency
-  limit is eight. Reverse proxies may share one peer address. Check the actual
-  peer seen by the service and configure trusted edge limits.
+  limit is eight. One key uses at most half of these slots.
+* Behind a reverse proxy, set TONKAGO_TRUSTED_PROXIES to its address. Otherwise
+  all visitors share one quota and the network of a key sees only the proxy.
+  X-Forwarded-For from any other sender is ignored. If the address is unknown,
+  a key with a network is refused.
+* 408 means that an image upload took longer than 30 seconds to arrive. A JSON
+  body that arrives too slowly returns 400. File downloads end after 30 seconds.
 * The Studio request log contains the most recent 200 route patterns, times,
   durations and statuses per process. Restart clears it. No credentials,
   parameters, request bodies or response payloads are recorded there.

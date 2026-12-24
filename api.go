@@ -49,6 +49,12 @@ func (d *delivery) privateRoutes() []bundle.PublicRoute {
 					problem(w, status)
 					return
 				}
+				if !d.guard.enter(p.key) {
+					w.Header().Set("Retry-After", "1")
+					problem(w, 503)
+					return
+				}
+				defer d.guard.leave(p.key)
 				if !allowedOrigin(r, p) {
 					problem(w, 403)
 					return
@@ -71,7 +77,7 @@ func (d *delivery) privateRoutes() []bundle.PublicRoute {
 					w.Header().Set("Content-Type", "application/octet-stream")
 					w.Header().Set("Content-Disposition", "attachment")
 					w.Header().Set("Content-Security-Policy", "sandbox")
-					_, _ = w.Write(raw)
+					writeFile(w, raw, transferTime)
 					return
 				}
 				result, status := d.execute(r, w, p, a, candidate)

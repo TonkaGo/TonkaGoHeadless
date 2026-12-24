@@ -1,6 +1,7 @@
 package headless
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -38,6 +39,9 @@ func (*delivery) Manifest() tonkago.BundleManifest {
 }
 
 type policy struct {
+	// key is the id of the API key of this request, never stored.
+	key int64
+
 	VisualOrigin             string
 	InlineDrafts             bool
 	Origins                  []string
@@ -81,7 +85,11 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	if strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]) != "application/json" {
 		return false
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536))
+	raw, status := readBody(w, r, 65536, transferTime)
+	if status != http.StatusOK {
+		return false
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	return dec.Decode(v) == nil && dec.Decode(new(any)) == io.EOF
 }
@@ -270,13 +278,10 @@ func (d *delivery) authorize(r *http.Request, scope string) (policy, bundle.Acce
 	if err != nil {
 		return p, a, 401
 	}
-	if network != "" {
-		peer, e := netip.ParseAddrPort(r.RemoteAddr)
-		prefix, parseErr := netip.ParsePrefix(network)
-		if e != nil || parseErr != nil || !prefix.Contains(peer.Addr().Unmap()) {
-			return p, a, 403
-		}
+	if !inNetwork(network, d.clientAddress(r)) {
+		return p, a, 403
 	}
+	p.key = id
 	if scope == "action" {
 		scope = p.Actions[r.PathValue("name")]
 		if scope == "" {

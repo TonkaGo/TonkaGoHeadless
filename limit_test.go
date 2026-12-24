@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strconv"
 	"sync"
 	"testing"
@@ -97,10 +98,17 @@ func TestBusy(t *testing.T) {
 		t.Fatal("slot not released")
 	}
 }
+func from(remote string) *http.Request {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr = remote
+	return r
+}
+
 func TestPeerGrouping(t *testing.T) {
 	for _, peers := range [][2]string{{"[2001:db8::1]:1", "[2001:db8::2]:2"}, {"[::ffff:192.0.2.1]:3", "192.0.2.1:4"}, {"", "invalid"}} {
+		d := &delivery{}
 		g := newGuard(Limits{PerMinute: 1})
-		if !g.allow(peers[0]) || g.allow(peers[1]) {
+		if !g.allow(d.clientAddress(from(peers[0]))) || g.allow(d.clientAddress(from(peers[1]))) {
 			t.Fatal(peers)
 		}
 	}
@@ -108,7 +116,7 @@ func TestPeerGrouping(t *testing.T) {
 
 func TestRealTimeRecovery(t *testing.T) {
 	g := newGuard(Limits{PerMinute: 60})
-	const peer = "192.0.2.1:80"
+	peer := netip.MustParseAddr("192.0.2.1")
 	for i := range 60 {
 		if !g.allow(peer) {
 			t.Fatal(i)

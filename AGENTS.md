@@ -1,4 +1,5 @@
 # Development status
+- Use d.clientAddress for limits and address rules, never r.RemoteAddr. Read bodies with readBody.
 - Speed tests for a short page and a 40-brick page on loopback only. See docs/testing.md for test quotas and results.
 - Isolated options on feat/isolated-options require explicit per-application activation. Keep the demo at the tested map commit.
 - Feature branch feat/api-map adds the API map, Studio log integration, bounded relations and opt-in private file delivery.
