@@ -208,6 +208,7 @@
     group(c, [
       ["Reader", "User ID", "number"],
       ["Origins", "HTTPS origins", "list"],
+      ["VisualOrigin", "Preview origin (HTTPS)"],
       ["Site", "Site"],
       ["Language", "Language"],
     ]);
@@ -438,6 +439,20 @@
     );
   }
   async function editDraft(id, policy) {
+    const snapshot = state.apps.find((item) => item.policy === policy);
+    async function active() {
+      const current = (await request()).apps?.find(
+        (item) => item.name === snapshot.name,
+      );
+      return (
+        current?.revision === snapshot.revision &&
+        current.policy.Enabled &&
+        current.policy.InlineDrafts &&
+        current.policy.Scopes?.includes("preview") &&
+        current.policy.Documents?.includes(id)
+      );
+    }
+    if (!(await active())) throw Error();
     const url = "/admin/api/v1/documents/" + id;
     const res = await fetch(url + "?editables=working", { cache: "no-store" });
     if (!res.ok) throw Error();
@@ -451,7 +466,8 @@
     dialog.onclose = () => dialog.remove();
     el(dialog, "h2", "", doc.path || "#" + id);
     const body = el(dialog, "article", "draft-body");
-    function fields(title, data, keys) {
+    const controls = new Map();
+    function fields(title, data, keys, name = title, brick = "") {
       for (const key of keys || []) {
         if (!Object.hasOwn(data || {}, key) || typeof data[key] !== "string")
           continue;
@@ -468,6 +484,7 @@
         };
         text.rows = key === "headline" ? 2 : 4;
         text.value = data[key];
+        controls.set(JSON.stringify([name, brick, key]), text);
         text.oninput = () => {
           data[key] = text.value;
           preview.textContent = text.value || key;
@@ -487,6 +504,8 @@
             brick.type,
             brick.data,
             policy.Fields?.["brick:" + brick.type],
+            row.name,
+            brick.id,
           );
     }
     const footer = el(dialog, "div", "plugin-actions");
@@ -496,6 +515,10 @@
         footer,
         "Save draft",
         async () => {
+          if (!(await active())) {
+            el(dialog, "p", "", t("Check your settings and reload."));
+            return;
+          }
           const response = await fetch(url + "/save", {
             method: "POST",
             headers: {
@@ -512,7 +535,16 @@
             }),
           });
           if (!response.ok) {
-            el(dialog, "p", "", t("Check your settings and reload."));
+            el(
+              dialog,
+              "p",
+              "",
+              t(
+                response.status === 409
+                  ? "Newer draft. Copy your edits before reloading."
+                  : "Check your settings and reload.",
+              ),
+            );
             return;
           }
           dialog.close();
@@ -521,6 +553,105 @@
         true,
       );
     else el(body, "p", "", t("No editable text"));
+    // The editor initiates the connection to one dedicated frontend origin.
+    // The child may propose text changes. Only the Studio user can save.
+    if (policy.VisualOrigin && policy.Enabled && controls.size) {
+      const target = new URL(policy.VisualOrigin);
+      if (
+        target.protocol !== "https:" ||
+        target.origin !== policy.VisualOrigin ||
+        target.origin === location.origin
+      )
+        throw Error();
+      action(footer, "Visual preview", () => {
+        if (dialog.querySelector("iframe")) return;
+        const frame = el(dialog, "iframe", "draft-frame");
+        frame.title = t("Visual preview");
+        frame.referrerPolicy = "no-referrer";
+        frame.sandbox = "allow-scripts allow-same-origin";
+        dialog.classList.add("is-visual");
+        const status = el(dialog, "p", "hint", t("Waiting for frontend"));
+        let pending,
+          connected = false,
+          busy = false;
+        function disconnect() {
+          clearTimeout(pending);
+          window.removeEventListener("message", receive);
+          body.removeEventListener("input", queue);
+          frame.remove();
+          dialog.classList.remove("is-visual");
+          status.hidden = false;
+          status.textContent = t("Check your settings and reload.");
+        }
+        function queue() {
+          clearTimeout(pending);
+          pending = setTimeout(update, 180);
+        }
+        async function update() {
+          if (busy) {
+            queue();
+            return;
+          }
+          busy = true;
+          try {
+            if (!(await active())) {
+              disconnect();
+              return;
+            }
+          } catch {
+            disconnect();
+            return;
+          } finally {
+            busy = false;
+          }
+          if (!dialog.open || !frame.isConnected) return;
+          connected = true;
+          status.hidden = true;
+          frame.contentWindow?.postMessage(
+            {
+              type: "tonkago.fields",
+              id,
+              values: Array.from(controls, ([field, input]) => [
+                field,
+                input.value,
+              ]),
+            },
+            target.origin,
+          );
+        }
+        function receive(event) {
+          if (
+            event.source !== frame.contentWindow ||
+            event.origin !== target.origin ||
+            event.data?.id !== id
+          )
+            return;
+          if (event.data.type === "tonkago.ready") {
+            queue();
+            return;
+          }
+          const { field, text } = event.data;
+          const input = controls.get(field);
+          if (
+            !connected ||
+            event.data.type !== "tonkago.edit" ||
+            !input ||
+            typeof text !== "string" ||
+            text.length > 65536
+          )
+            return;
+          input.value = text;
+          input.dispatchEvent(new Event("input"));
+          input.hidden = false;
+        }
+        window.addEventListener("message", receive);
+        body.addEventListener("input", queue);
+        dialog.addEventListener("close", disconnect, { once: true });
+        // Keep the origin fixed even for document paths beginning with //.
+        target.pathname = doc.path || "/";
+        frame.src = target.href;
+      });
+    }
     dialog.showModal();
   }
   function overview(current) {
@@ -738,7 +869,11 @@
         for (const id of policy.Documents || []) {
           if (!Number.isSafeInteger(id) || id < 1) continue;
           const row = el(paths, "div", "plugin-inline");
-          if (policy.InlineDrafts && policy.Scopes?.includes("preview"))
+          if (
+            policy.Enabled &&
+            policy.InlineDrafts &&
+            policy.Scopes?.includes("preview")
+          )
             action(row, "Inline drafts", () => editDraft(id, policy));
           for (const [label, suffix] of [
             ["Edit", ""],

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { visual } from "./visual.mjs";
 import { chromium } from "playwright-core";
 import { frontends } from "./frontends.mjs";
 import { execFileSync } from "node:child_process";
@@ -112,6 +114,7 @@ try {
   });
   const policy = {
     InlineDrafts: true,
+    VisualOrigin: "https://preview.example.test",
     Origins: ["https://reader.example.test"],
     Revalidate: true,
     Files: [7],
@@ -203,6 +206,50 @@ try {
         undefined,
       );
     }
+  await call(admin + "/api", {
+    Action: "save",
+    App: "Separate",
+    Policy: { ...policy, Origins: ["https://other.example.test"] },
+  });
+  const secondKey = (
+    await call(admin + "/api", {
+      Action: "issue",
+      App: "Separate",
+      Label: "Other reader",
+      Scopes: ["documents"],
+      Days: 1,
+    })
+  ).key;
+  const secondHeaders = { Authorization: "Bearer " + secondKey };
+  const beforeRemoval = await req.get(root + "documents/" + doc.id, {
+    headers: secondHeaders,
+  });
+  assert.equal(beforeRemoval.status(), 200);
+  const oldTag = beforeRemoval.headers().etag;
+  assert(oldTag);
+  await call(admin + "/api", {
+    Action: "save",
+    App: "Separate",
+    Revision: 1,
+    Policy: {
+      ...policy,
+      Documents: [],
+      Origins: ["https://other.example.test"],
+    },
+  });
+  const removed = await req.get(root + "documents/" + doc.id, {
+    headers: { ...secondHeaders, "If-None-Match": oldTag },
+  });
+  assert.equal(removed.status(), 404);
+  assert.equal(removed.headers().etag, undefined);
+  const foreign = await req.get(root + "documents", {
+    headers: {
+      Origin: "https://other.example.test",
+      Authorization: "Bearer " + key,
+    },
+  });
+  assert.equal(foreign.status(), 403);
+  assert.equal(foreign.headers()["access-control-allow-origin"], undefined);
   const tag = res.headers().etag;
   assert(tag);
   assert.match(res.headers()["cache-control"], /private/);
@@ -375,6 +422,12 @@ try {
     (await post("actions/notify?dry_run=true", payload)).status(),
     200,
   );
+  assert.equal(
+    (
+      await post("emails?dry_run=true", { variables: { name: "Example" } })
+    ).status(),
+    400,
+  );
   const createdAndSent = await post("actions/notify", payload);
   assert.equal(createdAndSent.status(), 201);
   const outcome = await createdAndSent.json();
@@ -402,9 +455,7 @@ try {
   await page
     .locator('a[href="/admin/documents/' + doc.id + '/preview"]')
     .waitFor();
-  await page.getByRole("button", { name: "Inline drafts" }).click();
-  await page.getByRole("button", { name: "Draft", exact: true }).click();
-  await page.locator(".draft-text").first().fill("Edited draft");
+  await visual(page, base, doc, await res.json(), key);
   await page.getByRole("button", { name: "Save draft" }).click();
   await page.getByText("Saved", { exact: true }).waitFor();
   const changed = await req.get(root + "preview/" + doc.id, {
@@ -415,6 +466,60 @@ try {
     (await (await get("documents/" + doc.id)).json()).fields.headline.text,
     "Published",
   );
+  await page.getByRole("button", { name: "Inline drafts" }).click();
+  await page.getByRole("button", { name: "Edited draft", exact: true }).click();
+  await page.locator(".draft-text").first().fill("Unsaved local edit");
+  await call(api + "/documents/" + doc.id + "/save", {
+    editables: [
+      { name: "headline", type: "input", data: { text: "Newer draft" } },
+    ],
+  });
+  const conflict = page.waitForResponse((r) =>
+    r.url().endsWith("/documents/" + doc.id + "/save"),
+  );
+  await page.getByRole("button", { name: "Save draft" }).click();
+  assert.equal((await conflict).status(), 409);
+  assert.equal(
+    await page.locator(".draft-text").first().inputValue(),
+    "Unsaved local edit",
+  );
+  assert.equal(
+    (
+      await (
+        await req.get(root + "preview/" + doc.id, {
+          headers: { Authorization: "Bearer " + preview },
+        })
+      ).json()
+    ).fields.headline.text,
+    "Newer draft",
+  );
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Inline drafts" }).click();
+  await call(admin + "/api", {
+    Action: "save",
+    App: "Demo",
+    Revision: 3,
+    Policy: { ...policy, InlineDrafts: false, Assets: [asset] },
+  });
+  await page.route("https://preview.example.test/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body:
+        '<script>parent.postMessage({type:"tonkago.ready",id:' +
+        doc.id +
+        '},"' +
+        base +
+        '")</script>',
+    }),
+  );
+  await page.getByRole("button", { name: "Visual preview" }).click();
+  await page
+    .locator("dialog")
+    .getByText("Check your settings and reload.")
+    .waitFor();
+  assert.equal(await page.locator(".draft-frame").count(), 0);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.unrouteAll({ behavior: "wait" });
   const small = (
     await call(admin + "/api", {
       Action: "issue",
@@ -480,7 +585,17 @@ try {
     const stop = performance.now() + 1000 * Number(process.env.SOAK_SECONDS);
     let cycles = 0;
     const counts = {};
+    const samples = [];
+    const rss = () =>
+      Number(
+        readFileSync(
+          "/proc/" + process.env.HEADLESS_SERVER_PID + "/status",
+          "utf8",
+        ).match(/VmRSS:\s+(\d+)/)?.[1],
+      );
+    const startRSS = rss();
     while (performance.now() < stop) {
+      const cycleStart = performance.now();
       const responses = await Promise.all(
         Array.from({ length: 8 }, () => get("documents/" + doc.id)),
       );
@@ -491,10 +606,32 @@ try {
         await response.dispose();
       }
       await call(api + "/auth/me");
+      samples.push(performance.now() - cycleStart);
       cycles++;
+      if (cycles % 300 === 0)
+        console.log(
+          "Checkpoint",
+          new Date().toISOString(),
+          cycles,
+          counts,
+          rss(),
+        );
       await page.waitForTimeout(1000);
     }
-    console.log("Soak", cycles, counts);
+    samples.sort((a, b) => a - b);
+    console.log(
+      "Soak",
+      cycles,
+      counts,
+      "batch+session p95 ms",
+      samples[Math.floor(samples.length * 0.95)],
+      "server KiB start/end",
+      startRSS,
+      rss(),
+    );
+    assert(
+      counts[200] && (Number(process.env.SOAK_SECONDS) < 30 || counts[429]),
+    );
     await page.waitForTimeout(61000);
     assert.equal((await get("documents/" + doc.id)).status(), 200);
   }
@@ -549,11 +686,19 @@ try {
     ID: info.keys.find((k) => k.label === "Server").id,
   });
   assert.equal((await get("documents/" + doc.id)).status(), 401);
+  assert.equal(
+    (
+      await req.get(root + "documents/" + doc.id, {
+        headers: { Authorization: "Bearer " + key, "If-None-Match": tag },
+      })
+    ).status(),
+    401,
+  );
   await new Promise((resolve) => setTimeout(resolve, 1100));
   await call(admin + "/api", {
     Action: "save",
     App: "Demo",
-    Revision: 3,
+    Revision: 4,
     Policy: { ...policy, Enabled: false },
   });
   assert.equal((await post("objects", undefined, "GET")).status(), 403);

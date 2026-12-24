@@ -118,6 +118,18 @@ export function createClient(options: {
         request<{ sent: boolean }>("emails", "POST", { variables }),
     },
     actions: {
+      validate: (
+        name: string,
+        payload: { data: Fields; variables?: Fields },
+      ) => {
+        if (!/^[a-z][a-z0-9_-]{0,63}$/.test(name))
+          throw Error("Invalid action");
+        return request<{ dryRun: true; action: string }>(
+          "actions/" + name + "?dry_run=true",
+          "POST",
+          payload,
+        );
+      },
       run: (
         name: string,
         payload:
@@ -163,3 +175,4 @@ export function listenForPreview(
   window.addEventListener("message", receive);
   return () => window.removeEventListener("message", receive);
 }
+export { connectVisualEditor, visualField } from "./visual";

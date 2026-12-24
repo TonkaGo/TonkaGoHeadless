@@ -176,3 +176,29 @@
 .draft-text[hidden] {
   display: none;
 }
+.draft-dialog.is-visual[open] {
+  display: grid;
+  width: min(96vw, 98rem);
+  grid-template-columns: minmax(15rem, 1fr) minmax(0, 3fr);
+  gap: 1rem;
+}
+.is-visual .draft-frame {
+  grid-area: 1/2/5/3;
+  width: 100%;
+  height: 72vh;
+  border: 1px solid var(--tonkago-color-border);
+  background: white;
+}
+.is-visual .draft-body {
+  align-content: start;
+  max-height: 48vh;
+  overflow: auto;
+}
+@media (max-width: 760px) {
+  .draft-dialog.is-visual[open] {
+    display: block;
+  }
+  .is-visual .draft-frame {
+    height: 45vh;
+  }
+}

@@ -1,3 +1,4 @@
+import { visualField } from "@tonkago/headless";
 import { h, defineComponent, type Component, type PropType } from "vue";
 import type { Page, Brick } from "@tonkago/headless";
 export const TonkaGoPage = defineComponent({
@@ -20,9 +21,14 @@ export const TonkaGoPage = defineComponent({
       );
   },
 });
-export const Text = ({ fields }: Brick) => h("p", String(fields.text ?? ""));
-export const Hero = ({ fields }: Brick) =>
-  h("h1", String(fields.headline ?? ""));
+export const Text = ({ fields, area, id }: Brick) =>
+  h("p", visualField("areas:" + area, "text", id), String(fields.text ?? ""));
+export const Hero = ({ fields, area, id }: Brick) =>
+  h(
+    "h1",
+    visualField("areas:" + area, "headline", id),
+    String(fields.headline ?? ""),
+  );
 
 import { shallowRef, watch, toValue, type MaybeRefOrGetter } from "vue";
 import type { Client } from "@tonkago/headless";

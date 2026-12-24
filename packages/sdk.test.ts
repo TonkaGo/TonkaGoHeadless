@@ -24,7 +24,9 @@ test("React and Vue escape text and skip unknown types", async () => {
       components: { hero: react.Hero },
     }),
   );
-  expect(markup).toBe("<h1>&lt;script&gt;</h1>");
+  expect(markup).toBe(
+    '<h1 data-tonkago-field="[&quot;areas:body&quot;,&quot;a&quot;,&quot;headline&quot;]">&lt;script&gt;</h1>',
+  );
   const html = await renderToString(
     h(vue.TonkaGoPage, { document: doc, components: { hero: vue.Hero } }),
   );

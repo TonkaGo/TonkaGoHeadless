@@ -1,3 +1,5 @@
+import { Visual } from "./visual";
+import { visualField } from "@tonkago/headless";
 import { resolvePage, metadata } from "@tonkago/next";
 import { createClient } from "@tonkago/headless";
 import { Hero, Text, TonkaGoPage } from "@tonkago/react";
@@ -36,7 +38,13 @@ export default async function Home() {
   const document = await read();
   return (
     <main>
-      <h1>{document.fields.headline?.text}</h1>
+      <Visual
+        origin={process.env.TONKAGO_STUDIO_ORIGIN ?? ""}
+        id={document.id}
+      />
+      <h1 {...visualField("headline", "text")}>
+        {document.fields.headline?.text}
+      </h1>
       <TonkaGoPage
         document={document}
         components={{ hero: Hero, text: Text }}

@@ -17,6 +17,8 @@ export TONKAGO_SMTP_PORT=$(docker port "$mail" 1025/tcp | cut -d: -f2)
 export TONKAGO_SMTP_FROM=sender@example.test
 export TONKAGO_MAIL_DEBUG_TO=sink@example.test
 export MAILBOX="http://$(docker port "$mail" 8025/tcp)"
+for i in {1..40}; do curl -fs "$MAILBOX/readyz" >/dev/null && break; sleep .25; done
+curl -fs "$MAILBOX/readyz" >/dev/null
 export HEADLESS_TMP="$work"
 port=$(docker port "$pg" 5432/tcp)
 export TONKAGO_DATABASE_URL="postgres://tonkago:$POSTGRES_PASSWORD@$port/tonkago?sslmode=disable"
@@ -38,4 +40,4 @@ env -u TONKAGO_USER_PASSWORD "$work/app" serve &
 pid=$!
 for i in {1..60}; do curl -fs "http://$TONKAGO_BIND_ADDR/admin/plugin-ui.css" >/dev/null && break; sleep .25; done
 curl -fsS "http://$TONKAGO_BIND_ADDR/admin/plugin-ui/controls-v1.js" >/dev/null
-node scripts/check.mjs
+HEADLESS_SERVER_PID=$pid node scripts/check.mjs

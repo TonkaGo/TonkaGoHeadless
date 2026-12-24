@@ -1,3 +1,4 @@
+import { visualField } from "@tonkago/headless";
 import { createElement as h, Fragment, type ComponentType } from "react";
 import type { Brick, Page } from "@tonkago/headless";
 export type Components = Record<string, ComponentType<Brick>>;
@@ -20,9 +21,17 @@ export function TonkaGoPage({
     ),
   );
 }
-export function Text({ fields }: Brick) {
-  return h("p", null, String(fields.text ?? ""));
+export function Text({ fields, area, id }: Brick) {
+  return h(
+    "p",
+    visualField("areas:" + area, "text", id),
+    String(fields.text ?? ""),
+  );
 }
-export function Hero({ fields }: Brick) {
-  return h("h1", null, String(fields.headline ?? ""));
+export function Hero({ fields, area, id }: Brick) {
+  return h(
+    "h1",
+    visualField("areas:" + area, "headline", id),
+    String(fields.headline ?? ""),
+  );
 }

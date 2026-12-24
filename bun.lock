@@ -26,18 +26,18 @@
     },
     "packages/cli": {
       "name": "@tonkago/cli",
-      "version": "0.1.0-beta.2",
+      "version": "0.1.0-beta.3",
       "dependencies": {
         "@tonkago/headless": "workspace:*",
       },
     },
     "packages/headless": {
       "name": "@tonkago/headless",
-      "version": "0.1.0-beta.2",
+      "version": "0.1.0-beta.3",
     },
     "packages/next": {
       "name": "@tonkago/next",
-      "version": "0.1.0-beta.2",
+      "version": "0.1.0-beta.3",
       "dependencies": {
         "@tonkago/headless": "workspace:*",
       },
@@ -48,7 +48,7 @@
     },
     "packages/nuxt": {
       "name": "@tonkago/nuxt",
-      "version": "0.1.0-beta.2",
+      "version": "0.1.0-beta.3",
       "dependencies": {
         "@tonkago/headless": "workspace:*",
       },
@@ -59,7 +59,7 @@
     },
     "packages/react": {
       "name": "@tonkago/react",
-      "version": "0.1.0-beta.2",
+      "version": "0.1.0-beta.3",
       "dependencies": {
         "@tonkago/headless": "workspace:*",
       },
@@ -69,7 +69,7 @@
     },
     "packages/vue": {
       "name": "@tonkago/vue",
-      "version": "0.1.0-beta.2",
+      "version": "0.1.0-beta.3",
       "dependencies": {
         "@tonkago/headless": "workspace:*",
       },

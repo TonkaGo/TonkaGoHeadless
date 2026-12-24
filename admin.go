@@ -29,7 +29,7 @@ var ui embed.FS
 
 func (*delivery) Migrations() fs.FS { return migrations.FS }
 func (*delivery) Manifest() tonkago.BundleManifest {
-	m := tonkago.BundleManifest{Key: "headless", Name: "TonkaGoHeadless", Version: "0.1.0-beta.2", Permissions: []string{"headless.manage"}, PermissionCatalog: []tonkago.BundlePermission{{Key: "headless.manage", Label: "Manage delivery applications"}}, Navigation: []tonkago.BundleNavigationItem{{Key: "headless", Label: "Headless", Icon: "api", Route: admin, Sidebar: true, Group: "structure"}}}
+	m := tonkago.BundleManifest{Key: "headless", Name: "TonkaGoHeadless", Version: "0.1.0-beta.3", Permissions: []string{"headless.manage"}, PermissionCatalog: []tonkago.BundlePermission{{Key: "headless.manage", Label: "Manage delivery applications"}}, Navigation: []tonkago.BundleNavigationItem{{Key: "headless", Label: "Headless", Icon: "api", Route: admin, Sidebar: true, Group: "structure"}}}
 	for _, p := range []string{"", "/keys", "/explorer", "/logs", "/map", "/map.css", "/app.js", "/api"} {
 		m.Routes = append(m.Routes, tonkago.BundleRoute{Method: "GET", Path: admin + p})
 	}
@@ -38,6 +38,7 @@ func (*delivery) Manifest() tonkago.BundleManifest {
 }
 
 type policy struct {
+	VisualOrigin             string
 	InlineDrafts             bool
 	Origins                  []string
 	Revalidate               bool
@@ -172,6 +173,10 @@ func (d *delivery) manage(w http.ResponseWriter, r *http.Request) {
 	switch c.Action {
 	case "save":
 		p := c.Policy
+		if p.VisualOrigin != "" && !validOrigin(p.VisualOrigin) {
+			problem(w, 400)
+			return
+		}
 		for _, origin := range p.Origins {
 			if !validOrigin(origin) {
 				problem(w, 400)

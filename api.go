@@ -128,6 +128,15 @@ func allowedDoc(doc *bundle.Document, p policy) bool {
 }
 func (d *delivery) execute(r *http.Request, w http.ResponseWriter, p policy, a bundle.Access, op operation) (any, int) {
 	ctx := r.Context()
+	if dry, exists := r.URL.Query()["dry_run"]; exists {
+		scope := op.scope
+		if scope == "action" {
+			scope = p.Actions[r.PathValue("name")]
+		}
+		if len(dry) != 1 || (dry[0] != "true" && dry[0] != "false") || (scope != "create" && scope != "update" && scope != "create+email") {
+			return nil, 400
+		}
+	}
 	if op.scope == "action" {
 		op.scope = p.Actions[r.PathValue("name")]
 		switch op.scope {

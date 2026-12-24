@@ -207,3 +207,41 @@ func FuzzProjection(f *testing.F) {
 		}
 	})
 }
+
+type workflowFixture struct {
+	*mailFixture
+	saved int
+}
+
+func (m *workflowFixture) ObjectID(context.Context, bundle.Access, string) (int64, error) {
+	return 1, nil
+}
+func (m *workflowFixture) ImportObject(_ context.Context, _ bundle.Access, _ bundle.ObjectImport, dry bool) (bundle.ObjectImportResult, error) {
+	if !dry {
+		m.saved++
+	}
+	return bundle.ObjectImportResult{ID: 42, Action: "create"}, nil
+}
+func (m *workflowFixture) SendMail(context.Context, site.EmailMessage) (site.EmailReceipt, error) {
+	m.sent++
+	return site.EmailReceipt{}, bundle.ErrInvalid
+}
+func TestWorkflowDeliveryFailure(t *testing.T) {
+	m := &workflowFixture{mailFixture: &mailFixture{allowed: true}}
+	d := New(Config{}).(*delivery)
+	d.BindHost(m)
+	p := policy{Actions: map[string]string{"notify": "create+email"}, Email: 7, Write: []string{"title"}}
+	for _, dry := range []string{"true", "false"} {
+		r := httptest.NewRequest("POST", "/actions/notify?dry_run="+dry, strings.NewReader(`{"data":{"title":"Test"},"variables":{}}`))
+		r.SetPathValue("name", "notify")
+		r.Header.Set("Content-Type", "application/json")
+		result, status := d.writeObject(r, httptest.NewRecorder(), p, bundletest.UserAccess(t, 4, false), 0)
+		if dry == "true" {
+			if status != 200 || m.saved != 0 || m.sent != 0 {
+				t.Fatal("dry run caused side effects", status)
+			}
+		} else if status != 201 || result.(data)["id"] != int64(42) || result.(data)["sent"] != false || m.saved != 1 || m.sent != 1 {
+			t.Fatal("wrong partial result", result, status)
+		}
+	}
+}
