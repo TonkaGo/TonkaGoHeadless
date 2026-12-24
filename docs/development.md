@@ -3,15 +3,21 @@
 ## Applications and access
 
 The management routes live under /admin/plugins/headless. They use the Studio
-session, the Core plugin guard, the headless.manage manifest permission and
-a separate administrator check. The active reader must be a non-admin user.
+session, the Core plugin guard and the headless.manage permission. Only
+administrators create applications, issue keys, change the limits of a key
+and choose the reader, scopes, actions, folders and origins. A role with
+headless.manage can choose documents, assets and document fields that the user
+may view, disable an application, revoke its keys and read the request log.
+A role limited to one website sees only the applications of that website.
+The active reader must be a non-admin user.
 The API checks current user rights on each call. System access is never used.
 Only the bundle migration tables store policies, key hashes and counters.
 
 Application configuration is versioned. A concurrent save returns 409.
 Reload and reconcile your edits. Disable the application to block all its
-keys. A key is further restricted to issued scopes, an optional CIDR
-(192.0.2.5/32 for a single address), a quota per minute and an expiry date. Regular keys last 1–365 days. Rotate by issuing the replacement,
+keys. A key is further restricted to issued scopes, up to 20 IP
+addresses or networks, a quota per minute and an expiry date. Administrators
+change addresses and quota later without replacing the key. Regular keys last 1–365 days. Rotate by issuing the replacement,
 switching callers, then revoking the old key. Revoke unused keys before
 expanding field access. Existing keys inherit changes within their scopes.
 
@@ -139,7 +145,8 @@ The sender uses the Core public client, rejects local targets and follows no red
   a key with a network is refused.
 * 408 means that an image upload took longer than 30 seconds to arrive. A JSON
   body that arrives too slowly returns 400. File downloads end after 30 seconds.
-* The Studio request log contains the most recent 200 route patterns, times,
+* The Studio request log contains the most recent 200 route patterns, keys
+  (application, name and number, never the secret), times,
   durations and statuses per process. Restart clears it. No credentials,
   parameters, request bodies or response payloads are recorded there.
 

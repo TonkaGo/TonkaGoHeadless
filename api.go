@@ -42,6 +42,9 @@ func (d *delivery) privateRoutes() []bundle.PublicRoute {
 					continue
 				}
 				p, a, status := d.authorize(r, candidate.scope)
+				if log, ok := w.(*capture); ok {
+					log.caller = p.caller
+				}
 				if status == 429 {
 					w.Header().Set("Retry-After", "60")
 				}
@@ -49,12 +52,12 @@ func (d *delivery) privateRoutes() []bundle.PublicRoute {
 					problem(w, status)
 					return
 				}
-				if !d.guard.enter(p.key) {
+				if !d.guard.enter(p.caller.key) {
 					w.Header().Set("Retry-After", "1")
 					problem(w, 503)
 					return
 				}
-				defer d.guard.leave(p.key)
+				defer d.guard.leave(p.caller.key)
 				if !allowedOrigin(r, p) {
 					problem(w, 403)
 					return

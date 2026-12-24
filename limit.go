@@ -4,8 +4,11 @@ import (
 	"hash/maphash"
 	"net/http"
 	"net/netip"
+	"slices"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/TonkaGo/TonkaGoCore/bundle"
 )
@@ -102,11 +105,45 @@ func (d *delivery) clientAddress(r *http.Request) netip.Addr {
 	return peer.Addr().Unmap()
 }
 
-// inNetwork checks the network of a key. An unknown address is outside.
-func inNetwork(network string, ip netip.Addr) bool {
-	if network == "" {
+const maxNetworks = 20
+
+// parseNetworks reads addresses and networks, separated by commas or spaces.
+func parseNetworks(list string) ([]netip.Prefix, bool) {
+	var out []netip.Prefix
+	for _, item := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
+		prefix, err := netip.ParsePrefix(item)
+		if err != nil {
+			ip, err := netip.ParseAddr(item)
+			if err != nil || ip.Zone() != "" {
+				return nil, false
+			}
+			ip = ip.Unmap()
+			prefix = netip.PrefixFrom(ip, ip.BitLen())
+		}
+		// Callers are compared as plain IPv4, this prefix would never match.
+		if prefix.Addr().Is4In6() {
+			return nil, false
+		}
+		out = append(out, prefix.Masked())
+	}
+	return out, len(out) <= maxNetworks
+}
+
+// networkList is the stored form. An empty list allows every address.
+func networkList(prefixes []netip.Prefix) string {
+	items := make([]string, len(prefixes))
+	for i, prefix := range prefixes {
+		items[i] = prefix.String()
+	}
+	return strings.Join(items, ", ")
+}
+
+// inNetwork checks the networks of a key. An unknown address is outside, and
+// a list that cannot be read allows nobody.
+func inNetwork(networks string, ip netip.Addr) bool {
+	if networks == "" {
 		return true
 	}
-	prefix, err := netip.ParsePrefix(network)
-	return err == nil && ip.IsValid() && prefix.Contains(ip)
+	prefixes, ok := parseNetworks(networks)
+	return ok && ip.IsValid() && slices.ContainsFunc(prefixes, func(p netip.Prefix) bool { return p.Contains(ip) })
 }

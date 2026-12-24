@@ -6,6 +6,88 @@ import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 const base = "http://" + process.env.TONKAGO_BIND_ADDR;
 const browser = await chromium.launch({ headless: true });
+// A role with headless.manage selects content, but never extends rights.
+async function managers(browser, call, root, key, visible) {
+  const api = "/admin/api/v1",
+    admin = "/admin/plugins/headless";
+  const role = await call(api + "/roles", {
+    name: "Headless manager",
+    permissions: ["headless.manage"],
+    workspaces: [
+      {
+        element_type: "document",
+        path_prefix: "/welcome",
+        can_list: true,
+        can_view: true,
+      },
+    ],
+  });
+  await call(api + "/users/3/roles/" + role.id, {});
+  const page = await browser.newPage({ baseURL: base, colorScheme: "light" });
+  page.setDefaultTimeout(5000);
+  let csrf = "";
+  const send = async (url, data) =>
+    page.request.fetch(url, {
+      method: data ? "POST" : "GET",
+      data,
+      headers: { "X-CSRF-Token": csrf },
+    });
+  const login = await send(api + "/auth/login", {
+    username: "manager",
+    password: process.env.TONKAGO_USER_PASSWORD,
+  });
+  assert.equal(login.status(), 200);
+  csrf = (await (await send(api + "/auth/me")).json()).csrf_token;
+  const state = await (await send(admin + "/api")).json();
+  assert.equal(state.admin, false);
+  assert.equal(state.classes, undefined);
+  assert(state.logs.some((row) => row.Label === "Network" && row.Key > 0));
+  const app = state.apps.find((item) => item.name === "Demo");
+  const save = async (change, revision = app.revision) =>
+    (
+      await send(admin + "/api", {
+        Action: "save",
+        App: "Demo",
+        Revision: revision,
+        Policy: { ...app.policy, ...change },
+      })
+    ).status();
+  assert.equal(await save({ Reader: 1 }), 403);
+  assert.equal(await save({ Scopes: ["documents"] }), 403);
+  assert.equal(await save({ Documents: [1, visible] }), 403);
+  assert.equal(await save({}, app.revision + 1), 409);
+  for (const Action of ["issue", "limit"]) {
+    const res = await send(admin + "/api", {
+      Action,
+      App: "Demo",
+      Label: "Own",
+      ID: 1,
+      PerMinute: 100,
+      Scopes: ["schema"],
+      Days: 1,
+    });
+    assert.equal(res.status(), 403);
+  }
+  await page.goto(admin + "/keys?app=Demo");
+  await page.getByRole("button", { name: "Revoke" }).first().waitFor();
+  assert.equal(await page.getByRole("button", { name: "Create" }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Edit limits" }).count(), 0);
+  await page.goto(admin + "?app=Demo");
+  await page.getByText("Administrators manage everything else.").waitFor();
+  assert(await page.getByLabel("User ID").isDisabled());
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForURL(/saved=1/);
+  const after = await (await send(admin + "/api")).json();
+  const saved = after.apps.find((item) => item.name === "Demo");
+  assert.equal(saved.revision, app.revision + 1);
+  assert.equal(saved.policy.Reader, app.policy.Reader);
+  assert.deepEqual(saved.policy.Scopes, app.policy.Scopes);
+  const live = await page.request.get(root + "documents/" + visible, {
+    headers: { Authorization: "Bearer " + key },
+  });
+  assert.equal(live.status(), 200);
+  await page.close();
+}
 async function runChecks() {
   const page = await browser.newPage({ baseURL: base, colorScheme: "light" });
   page.setDefaultTimeout(5000);
@@ -593,27 +675,48 @@ async function runChecks() {
     req.get(root + "schema", { headers: { Authorization: "Bearer " + small } });
   assert.equal((await limited()).status(), 200);
   assert.equal((await limited()).status(), 429);
-  const restricted = (
-    await call(admin + "/api", {
-      Action: "issue",
-      App: "Demo",
-      Label: "Network",
-      Network: "192.0.2.0/24",
-      Scopes: ["schema"],
-      Days: 1,
-    })
-  ).key;
-  assert.equal(
-    (
-      await req.get(root + "schema", {
-        headers: {
-          Authorization: "Bearer " + restricted,
-          "X-Forwarded-For": "192.0.2.2",
-        },
-      })
-    ).status(),
-    403,
-  );
+  // The check host trusts 127.0.0.1 as its proxy.
+  await call(admin + "/api", {
+    Action: "issue",
+    App: "Demo",
+    Label: "Network",
+    Network: "192.0.2.0/24, 198.51.100.7",
+    Scopes: ["schema"],
+    Days: 1,
+  }).then(async ({ key: restricted }) => {
+    const from = async (address) =>
+      (
+        await req.get(root + "schema", {
+          headers: {
+            Authorization: "Bearer " + restricted,
+            ...(address && { "X-Forwarded-For": address }),
+          },
+        })
+      ).status();
+    assert.equal(await from("192.0.2.2"), 200);
+    assert.equal(await from("198.51.100.7"), 200);
+    assert.equal(await from("198.51.100.8"), 403);
+    assert.equal(await from("192.0.2.2, 203.0.113.9"), 403);
+    assert.equal(await from(""), 403);
+    await page.goto(admin + "/keys?app=Demo");
+    const row = page.locator("tr", { hasText: "Network" });
+    await row.getByRole("button", { name: "Edit limits" }).click();
+    const dialog = page.locator("dialog");
+    await dialog
+      .getByLabel("IP addresses or networks (optional)")
+      .fill("203.0.113.9");
+    await dialog.getByLabel("Requests per minute").fill("3");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    // Studio shows its own grid and hides the source table.
+    await page
+      .locator(".data-grid-value", { hasText: "3 / min · 203.0.113.9/32" })
+      .waitFor();
+    assert.equal(await from("192.0.2.2"), 403);
+    // The two accepted requests above count in the same minute.
+    assert.equal(await from("203.0.113.9"), 200);
+    assert.equal(await from("203.0.113.9"), 429);
+  });
+  await managers(browser, call, root, key, doc.id);
   const info = await call(admin + "/api");
   assert(!JSON.stringify(info).includes(key));
   for (const path of ["/logs", "/explorer"]) {
@@ -740,7 +843,7 @@ async function runChecks() {
   await call(admin + "/api", {
     Action: "save",
     App: "Demo",
-    Revision: 4,
+    Revision: 5, // the manager saved once
     Policy: { ...policy, Enabled: false },
   });
   assert.equal((await post("objects", undefined, "GET")).status(), 403);

@@ -107,7 +107,7 @@
   }
   function choose(c, current, create, change) {
     const n = input(c, "Applications", "", "select");
-    if (create) n.add(new Option(t("New application"), ""));
+    if (create && state.admin) n.add(new Option(t("New application"), ""));
     for (const a of state.apps || []) n.add(new Option(a.name, a.name));
     if (current) n.value = current;
     n.onchange = () => {
@@ -171,6 +171,8 @@
       p = item?.policy || {};
     const name = input(c, "Name", app);
     name.disabled = !!app;
+    // Without administrator rights only content selection can change.
+    const manager = !state.admin;
     const inline = input(c, "Inline drafts", p.InlineDrafts, "checkbox");
     const enabled = input(c, "Enabled", p.Enabled, "checkbox");
     const cache = input(c, "Private revalidation", p.Revalidate, "checkbox");
@@ -244,6 +246,24 @@
       ["Variables", "Variables", "list"],
     ]);
     values.Actions = pairs(card("Actions", "api"), p.Actions, true);
+    if (manager) {
+      el(
+        c,
+        "p",
+        "hint",
+        t(
+          "You can choose documents, assets and fields, disable the application and revoke keys. Administrators manage everything else.",
+        ),
+      );
+      const open = [
+        docs,
+        ...Array.from(media.querySelectorAll("input")).slice(0, 1),
+      ];
+      if (p.Enabled) open.push(enabled);
+      for (const n of content.querySelectorAll("input,select,button"))
+        if (n !== c.querySelector("select") && !open.some((o) => o.contains(n)))
+          n.disabled = true;
+    }
     action(
       el(content, "div", "plugin-actions"),
       "Save",
@@ -255,11 +275,20 @@
           Scopes: allowed(),
         };
         for (const [key, read] of Object.entries(values)) Policy[key] = read();
+        const change = manager
+          ? {
+              ...p,
+              Enabled: Policy.Enabled,
+              Documents: Policy.Documents,
+              Assets: Policy.Assets,
+              Fields: Policy.Fields,
+            }
+          : Policy;
         await request({
           Action: "save",
           App: name.value,
           Revision: item?.revision || 0,
-          Policy,
+          Policy: change,
         });
         location.assign(
           base + "?app=" + encodeURIComponent(name.value) + "&saved=1",
@@ -308,47 +337,50 @@
     const c = card("API keys", "key"),
       app = choose(c, current, false, keys);
     if (!app) {
+      if (!state.admin) return;
       const link = el(c, "a", "", t("New application"));
       link.href = base;
       return;
     }
-    const line = el(c, "div", "plugin-inline"),
-      label = input(line, "Name"),
-      days = input(line, "Days", 30, "number");
-    el(
-      c,
-      "p",
-      "hint",
-      t("Preview keys are separate and expire after 15 minutes."),
-    );
-    const limits = el(c, "div", "plugin-inline"),
-      quota = input(limits, "Requests per minute", 120, "number"),
-      network = input(limits, "IP network (optional)");
-    const allowed = permissions(
-      c,
-      state.apps.find((a) => a.name === app).policy.Scopes || [],
-    );
-    action(
-      el(c, "div", "plugin-actions"),
-      "Create",
-      async () => {
-        const { key } = await request({
-          Action: "issue",
-          App: app,
-          Label: label.value,
-          Days: Number(days.value),
-          Network: network.value.trim(),
-          PerMinute: Number(quota.value),
-          Scopes: allowed(),
-        });
-        const secret = input(c, "Copy now. This key appears only once.", key);
-        secret.readOnly = true;
-        secret.select();
-        state = await request();
-        table();
-      },
-      true,
-    );
+    if (state.admin) {
+      const line = el(c, "div", "plugin-inline"),
+        label = input(line, "Name"),
+        days = input(line, "Days", 30, "number");
+      el(
+        c,
+        "p",
+        "hint",
+        t("Preview keys are separate and expire after 15 minutes."),
+      );
+      const limits = el(c, "div", "plugin-inline"),
+        quota = input(limits, "Requests per minute", 120, "number"),
+        network = input(limits, "IP addresses or networks (optional)");
+      const allowed = permissions(
+        c,
+        state.apps.find((a) => a.name === app).policy.Scopes || [],
+      );
+      action(
+        el(c, "div", "plugin-actions"),
+        "Create",
+        async () => {
+          const { key } = await request({
+            Action: "issue",
+            App: app,
+            Label: label.value,
+            Days: Number(days.value),
+            Network: network.value.trim(),
+            PerMinute: Number(quota.value),
+            Scopes: allowed(),
+          });
+          const secret = input(c, "Copy now. This key appears only once.", key);
+          secret.readOnly = true;
+          secret.select();
+          state = await request();
+          table();
+        },
+        true,
+      );
+    }
     const search = input(c, "Search", "", "search");
     search.dataset.studioSearch = t("Clear search");
     search.oninput = () => table();
@@ -359,7 +391,14 @@
       const grid = el(wrap, "table", "data-grid"),
         head = el(el(grid, "thead"), "tr"),
         body = el(grid, "tbody");
-      for (const col of ["Name", "Permissions", "Expires", "Last used", ""])
+      for (const col of [
+        "Name",
+        "Permissions",
+        "Limits",
+        "Expires",
+        "Last used",
+        "",
+      ])
         el(head, "th", "", t(col));
       for (const k of state.keys || []) {
         if (
@@ -371,6 +410,9 @@
         for (const value of [
           k.label,
           k.scopes.map((s) => t(s[0].toUpperCase() + s.slice(1))).join(", "),
+          k.per_minute +
+            " / min" +
+            (k.client_network ? " · " + k.client_network : ""),
           new Date(k.expires).toLocaleString(document.documentElement.lang),
           k.used
             ? new Date(k.used).toLocaleString(document.documentElement.lang)
@@ -378,15 +420,62 @@
         ])
           el(row, "td", "", value);
         const td = el(row, "td");
-        if (k.revoked) td.textContent = t("Revoked");
-        else
-          action(td, "Revoke", async () => {
-            if (await confirmKey()) {
-              await request({ Action: "revoke", App: app, ID: k.id });
-              location.reload();
-            }
-          });
+        if (k.revoked) {
+          td.textContent = t("Revoked");
+          continue;
+        }
+        if (state.admin) action(td, "Edit limits", () => editLimits(k));
+        action(td, "Revoke", async () => {
+          if (await confirmKey()) {
+            await request({ Action: "revoke", App: app, ID: k.id });
+            location.reload();
+          }
+        });
       }
+    }
+    function editLimits(k) {
+      const dialog = el(document.body, "dialog", "draft-dialog");
+      dialog.onclose = () => dialog.remove();
+      const form = el(dialog, "div", "plugin-stack");
+      el(form, "h2", "", k.label);
+      const quota = input(
+          form,
+          "Requests per minute",
+          k.per_minute,
+          "number",
+        ),
+        network = input(
+          form,
+          "IP addresses or networks (optional)",
+          k.client_network,
+        );
+      const problem = el(form, "p", "hint");
+      const footer = el(form, "div", "plugin-actions");
+      action(footer, "Close", () => dialog.close());
+      action(
+        footer,
+        "Save",
+        async () => {
+          try {
+            await request({
+              Action: "limit",
+              App: app,
+              ID: k.id,
+              Network: network.value.trim(),
+              PerMinute: Number(quota.value),
+            });
+          } catch {
+            problem.textContent = t("Check your settings and reload.");
+            return;
+          }
+          state = await request();
+          dialog.close();
+          table();
+          message("Saved");
+        },
+        true,
+      );
+      dialog.showModal();
     }
     table();
   }
@@ -396,12 +485,14 @@
     table.dataset.studioGrid = "";
     const head = el(el(table, "thead"), "tr"),
       body = el(table, "tbody");
-    for (const col of ["UTC", "API", "HTTP", "ms"]) el(head, "th", "", col);
+    for (const col of ["UTC", "API", "API key", "HTTP", "ms"])
+      el(head, "th", "", t(col));
     for (const log of state.logs) {
       const row = el(body, "tr");
       for (const text of [
         log.Time.slice(0, 19),
         log.Route,
+        log.Key ? log.App + " · " + log.Label + " #" + log.Key : "—",
         log.Status,
         log.Milliseconds,
       ])

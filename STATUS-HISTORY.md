@@ -1,5 +1,9 @@
 # History
 
+### 2026-12-24 — Key limits and manager role
+
+Keys accept several addresses and their limits can change. The request log names the key. Roles with headless.manage select visible content without extending the rights of a key. The browser check covers both and runs behind a trusted proxy address.
+
 ### 2026-12-24 — Audit fixes
 
 Quotas and key networks use the visitor address from bundle.ClientAddressHost. Slow transfers end after 30 seconds and one key holds at most half of the slots. Requires the Core branch fix/client-address.

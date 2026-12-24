@@ -18,6 +18,10 @@ type traffic struct {
 	next    int
 }
 type record struct {
+	// App, Key and Label name the API key, never its secret.
+	App          string
+	Key          int64
+	Label        string
 	Time         time.Time
 	Route        string
 	Status       int
@@ -26,6 +30,14 @@ type record struct {
 type capture struct {
 	http.ResponseWriter
 	status int
+	caller caller
+}
+
+// caller is the API key of a request, known once its secret matched.
+type caller struct {
+	app   string
+	key   int64
+	label string
 }
 
 // Unwrap lets http.ResponseController reach the connection.

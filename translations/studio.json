@@ -28,7 +28,11 @@
 "Search":["Suchen","Rechercher","Cerca","Buscar"],
 "Clear search":["Suche löschen","Effacer la recherche","Cancella ricerca","Borrar búsqueda"],
 "Requests per minute":["Anfragen pro Minute","Requêtes par minute","Richieste al minuto","Solicitudes por minuto"],
-"IP network (optional)":["IP-Netz (optional)","Réseau IP (facultatif)","Rete IP (facoltativa)","Red IP (opcional)"],
+"IP addresses or networks (optional)":["IP-Adressen oder Netze (optional)","Adresses IP ou réseaux (facultatif)","Indirizzi IP o reti (facoltativo)","Direcciones IP o redes (opcional)"],
+"Limits":["Limits","Limites","Limiti","Límites"],
+"Edit limits":["Limits bearbeiten","Modifier les limites","Modifica limiti","Editar límites"],
+"API key":["API-Schlüssel","Clé API","Chiave API","Clave API"],
+"You can choose documents, assets and fields, disable the application and revoke keys. Administrators manage everything else.":["Du kannst Dokumente, Assets und Felder wählen, die Anwendung deaktivieren und Schlüssel widerrufen. Alles andere verwalten Administratoren.","Vous pouvez choisir les documents, les assets et les champs, désactiver l’application et révoquer des clés. Les administrateurs gèrent le reste.","Puoi scegliere documenti, asset e campi, disattivare l’applicazione e revocare le chiavi. Gli amministratori gestiscono il resto.","Puedes elegir documentos, assets y campos, desactivar la aplicación y revocar claves. Los administradores gestionan todo lo demás."],
   "Request log": [
     "Anfrageprotokoll",
     "Journal des requêtes",

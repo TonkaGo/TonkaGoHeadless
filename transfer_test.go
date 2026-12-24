@@ -64,6 +64,8 @@ func TestKeyNetworkUsesVisitorAddress(t *testing.T) {
 		{"10.0.0.0/8", "192.0.2.9", false}, // the proxy is inside, the visitor is not
 		{"0.0.0.0/0", "unknown", false},
 		{"broken", "192.0.2.9", false},
+		{"198.51.100.0/24, 192.0.2.9/32", "192.0.2.9", true},
+		{"198.51.100.0/24, broken", "198.51.100.1", false},
 	} {
 		if got := inNetwork(test.network, d.clientAddress(visitor(test.address))); got != test.want {
 			t.Errorf("%+v = %v", test, got)

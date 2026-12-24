@@ -58,7 +58,7 @@ func (d *delivery) protect(next http.HandlerFunc) http.HandlerFunc {
 		w = log
 		defer func() {
 			d.traffic.report(r.Context(), operationName(r), log.status)
-			d.traffic.append(record{Time: start.UTC(), Route: r.Pattern, Status: log.status, Milliseconds: time.Since(start).Milliseconds()})
+			d.traffic.append(record{App: log.caller.app, Key: log.caller.key, Label: log.caller.label, Time: start.UTC(), Route: r.Pattern, Status: log.status, Milliseconds: time.Since(start).Milliseconds()})
 		}()
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Type", "application/json")

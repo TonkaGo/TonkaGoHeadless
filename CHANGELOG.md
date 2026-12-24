@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Allow several IP addresses and networks for each key, also without a prefix length.
+- Change the quota and the addresses of an existing key in Studio.
+- Show the application and key in the request log.
+- Make headless.manage usable for roles. These users choose content that they may view, disable applications and revoke keys. Keys, reader and scopes stay with administrators.
 - Count the quota per visitor and check the network of a key by the visitor address behind a trusted proxy. Before, all visitors behind a proxy shared one quota. Set TONKAGO_TRUSTED_PROXIES.
 - End slow uploads and downloads after 30 seconds. One key uses at most half of the concurrent requests.
 
