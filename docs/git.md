@@ -19,3 +19,4 @@ Verify the active GitHub login and the local Git author before commits and
 pushes. Use the owner's GitHub profile name and matching GitHub no-reply
 address. Create new repositories under the owner's personal account unless
 a different owner is requested. Preserve existing repository ownership.
+The loopback speed profile is opt-in and independent of the CI delivery checks.

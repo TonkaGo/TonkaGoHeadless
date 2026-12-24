@@ -104,3 +104,28 @@ Use SOAK_SECONDS=7200 bash scripts/check.sh on Linux for a two-hour run.
 The 95th percentile covers eight concurrent reads and a subsequent Studio
 session check. It excludes the one-second pause. Memory is the Go server
 resident set from /proc at the checkpoints, in KiB.
+
+## Local delivery speed
+
+Run HEADLESS_SPEED=yes bash scripts/check.sh for three rounds at 1, 4
+and 8 concurrent reads, rotated between batches. Add HEADLESS_SPEED_PROFILE=eight
+to run all nine batches at eight concurrent reads. Only the isolated
+loopback check command and its generated key use a 16,000-per-minute
+test budget. The production defaults remain 120 requests per minute per
+peer with up to eight in flight. The benchmark does not target an existing site.
+
+Local measurements on 2026-12-24 used a 140-byte published document over
+loopback HTTP with keep-alive and PostgreSQL 16. Each response was parsed
+and checked for the expected document and title. A 32-request warm-up and
+the Studio health checks between blocks are excluded. Both soak tests were
+running on the same machine. These figures are for this fixture and hardware.
+
+| Parallel reads | Successful reads | Measured seconds | Successful reads/s | Median ms | p95 ms | p99 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 4800 | 19.00 | 253 | 3.89 | 4.60 | 5.12 |
+| 4 | 4800 | 5.39 | 890 | 4.43 | 5.10 | 5.48 |
+| 8 | 4800 | 3.09 | 1553 | 5.07 | 5.88 | 6.39 |
+| 8, separate run | 14400 | 9.46 | 1521 | 5.15 | 6.07 | 6.71 |
+
+No measured request was throttled or failed. Production quotas, larger
+documents, TLS, reverse proxies and network latency change those numbers.

@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 const base = "http://" + process.env.TONKAGO_BIND_ADDR;
 const browser = await chromium.launch({ headless: true });
-try {
+async function runChecks() {
   const page = await browser.newPage({ baseURL: base, colorScheme: "light" });
   page.setDefaultTimeout(5000);
   const api = "/admin/api/v1",
@@ -160,9 +160,16 @@ try {
   await page.goto(admin + "/keys");
   await page.locator("input[type=text]").first().fill("Server");
   await page.locator("input[type=checkbox]").first().check();
-  await page.getByLabel("Requests per minute").fill("1000");
+  await page
+    .getByLabel("Requests per minute")
+    .fill(process.env.HEADLESS_SPEED === "yes" ? "16000" : "1000");
   await page.locator("button.primary").click();
   const key = await page.locator("input[readonly]").inputValue();
+  if (process.env.HEADLESS_SPEED === "yes") {
+    const { speed } = await import("./speed.mjs");
+    await speed(base, doc.id, key, () => call(api + "/auth/me"));
+    return;
+  }
   const get = (path) =>
     req.get(root + path, { headers: { Authorization: "Bearer " + key } });
   assert.equal((await req.get(root + "documents")).status(), 401);
@@ -704,6 +711,9 @@ try {
   assert.equal((await post("objects", undefined, "GET")).status(), 403);
   console.log("Admin availability during load and application shutdown OK");
   console.log("Delivery, limits, recovery, revocation OK");
+}
+try {
+  await runChecks();
 } finally {
   await browser.close();
 }
