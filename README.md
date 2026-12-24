@@ -44,3 +44,24 @@ tonkago.WithBundle(headless.New(headless.Config{
 Use a dedicated active non-admin user. Every selected identity is public to any caller.
 Use one deployment per configured audience. Bundle() disables delivery.
 Run go test ./... for handler tests with Core test identities and a simulated host.
+
+## Beta 1 request limits
+
+Set Config.Limits to Limits{PerMinute: 120, Concurrent: 8} for the defaults.
+Nonpositive values select defaults. Both public handlers share a token bucket
+per peer group with capacity PerMinute and continuous refill. At defaults,
+120 immediate requests consume a full bucket and two tokens return each second.
+Rejected requests return 429 and Retry-After in seconds. When all eight handler
+slots are busy, additional admitted requests consume quota and receive 503
+with Retry-After. There is no queue or permanent ban.
+
+Limits use RemoteAddr, grouping IPv6 by /64. Forwarded headers are ignored.
+Clients behind a reverse proxy share its quota. Configure client limits at
+the trusted edge. Each process has 4096 randomly hashed buckets, so unrelated
+peers can share limits. Restarting resets them. Replicas have independent quotas.
+These limits cover delivery handlers only. They cannot protect other CMS routes.
+
+Run go test -race -v ./... for the 32-worker loopback burst with a frozen
+quota clock, simulated Core reader and 32 slots, plus real-time refill,
+peer grouping, saturation and document visibility checks. This does not
+measure PostgreSQL throughput or production capacity.

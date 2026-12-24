@@ -3,6 +3,7 @@ package headless
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -12,22 +13,24 @@ import (
 )
 
 type Config struct {
+	Limits         Limits
 	ReaderID       int64
 	Site, Language string
 	DocumentIDs    []int64
 }
 type delivery struct {
-	cfg  Config
-	host bundle.Host
+	guard *guard
+	cfg   Config
+	host  bundle.Host
 }
 
 func Bundle() tonkago.Bundle { return New(Config{}) }
 func New(c Config) tonkago.Bundle {
 	c.DocumentIDs = slices.Clone(c.DocumentIDs)
-	return &delivery{cfg: c}
+	return &delivery{cfg: c, guard: newGuard(c.Limits)}
 }
 func (*delivery) Manifest() tonkago.BundleManifest {
-	return tonkago.BundleManifest{Key: "headless", Name: "TonkaGoHeadless", Version: "0.1.0-dev"}
+	return tonkago.BundleManifest{Key: "headless", Name: "TonkaGoHeadless", Version: "0.1.0-beta.1"}
 }
 func (*delivery) AdminHandler() http.Handler { return http.NotFoundHandler() }
 func (d *delivery) BindHost(h bundle.Host)   { d.host = h }
@@ -51,6 +54,19 @@ func (d *delivery) lookup(byID bool) http.HandlerFunc {
 		fail := func(status int, msg string) {
 			w.WriteHeader(status)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
+		}
+		if !d.guard.allow(r.RemoteAddr) {
+			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(60/d.guard.rate))))
+			fail(429, "rate_limited")
+			return
+		}
+		select {
+		case d.guard.active <- struct{}{}:
+			defer func() { <-d.guard.active }()
+		default:
+			w.Header().Set("Retry-After", "1")
+			fail(503, "unavailable")
+			return
 		}
 		deny := func() { fail(404, "not_found") }
 		c := d.cfg
