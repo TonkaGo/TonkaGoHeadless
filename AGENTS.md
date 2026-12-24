@@ -1,4 +1,5 @@
 # Development status
+- Beta 3 passed both two-hour checks, browser integration and a separate source review. Retain the default limits and opt-in settings.
 - Speed tests for a short page and a 40-brick page on loopback only. See docs/testing.md for test quotas and results.
 - Isolated options on feat/isolated-options require explicit per-application activation. Keep the demo at the tested map commit.
 - Feature branch feat/api-map adds the API map, Studio log integration, bounded relations and opt-in private file delivery.

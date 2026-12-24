@@ -1,4 +1,7 @@
 # History
+n### 2026-12-24 — Two-hour tests
+
+Both runs completed 7,110 Studio session checks. The Beta 3 run recorded 14,469 successful reads and 42,411 rate limits. See docs/testing.md for timings and the separate overload burst.
 n### 2026-12-24 — Delivery benchmark
 
 Measured 14,400 validated reads at three concurrency levels and repeated with eight concurrent reads. Repeated with 40 text bricks and 52,590 bytes per response. Default application limits unchanged.

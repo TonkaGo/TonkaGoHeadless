@@ -137,3 +137,23 @@ Each response is checked for order, content and exclusion of a private
 field. The 52,590-byte JSON response took 11.17 seconds for 14,400 successful
 reads (1,289/s, p50 6.07 ms, p95 7.29 ms, p99 8.08 ms). This excludes image
 downloads, frontend rendering and third-party requests.
+
+## Two-hour observations on 2026-12-24
+
+Each isolated instance used its own PostgreSQL and local mailbox. The
+first run used the previous editor. The second included visual editing
+and the workflow fixes. They overlapped on one machine and used the
+default peer quota. They measure throttling and availability under that
+quota. They cannot establish maximum sustained throughput.
+
+| Build | Reads | HTTP 200 | HTTP 429 | HTTP 5xx | Successful Studio checks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier editor | 56,880 | 14,467 | 42,413 | 0 | 7,110 |
+| Beta 3 | 56,880 | 14,469 | 42,411 | 0 | 7,110 |
+
+For Beta 3, the p95 of a batch plus Studio check was 13.29 ms.
+The Go process used 79,276 KiB RSS at the start and 48,788 KiB at the end.
+After the 61-second cooldown, delivery succeeded. The separate 360-request
+burst returned 72 successes, 241 quota responses and 47 temporary 503
+responses. Recovery, key revocation and application shutdown checks passed.
+The short speed profiles above use a different test quota.
