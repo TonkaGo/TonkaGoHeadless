@@ -85,3 +85,22 @@ access and compare the visible event bundle keys across restricted roles.
 Inspect log output for identifiers and verify that no credentials, request
 bodies or query strings appear. Record the commit and test environment.
 The included automated checks do not constitute independent review.
+
+### Visual and workflow regression checks
+
+The browser test routes preview.example.test to locally built Next.js,
+Nuxt, React and Vue examples. It edits a heading in both directions, rejects
+unexpected windows, document IDs and field names, checks dialog cleanup,
+and verifies draft conflicts and configuration changes. It checks that the
+published value stays unchanged. The script runs two applications with
+different origins and removes a document while its key and old ETag exist.
+
+A separate static review of the controls and their tests prompted these
+checks. TestWorkflowDeliveryFailure verifies zero side effects during a dry
+run and one saved draft with sent=false after a simulated mail failure.
+An independent commercial audit or certification is outside these checks.
+
+Use SOAK_SECONDS=7200 bash scripts/check.sh on Linux for a two-hour run.
+The 95th percentile covers eight concurrent reads and a subsequent Studio
+session check. It excludes the one-second pause. Memory is the Go server
+resident set from /proc at the checkpoints, in KiB.

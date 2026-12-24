@@ -1,4 +1,4 @@
-# TonkaGoHeadless 0.1.0-beta.2
+# TonkaGoHeadless 0.1.0-beta.3
 
 Public beta of the optional TonkaGo content delivery bundle. Go 1.27.5, PostgreSQL 16
 and Studio RC 1. The pinned Core commit adds an optional interface for
@@ -7,7 +7,7 @@ The repository includes the SDK sources. npm packages and Docker images are unpu
 
 ## Try it
 
-1. In your Go project, run `go get github.com/TonkaGo/TonkaGoHeadless@v0.1.0-beta.2`.
+1. In your Go project, run `go get github.com/TonkaGo/TonkaGoHeadless@v0.1.0-beta.3`.
    Keep the Core dependency selected by Go or a compatible successor.
    The example command in cmd/check registers the bundle.
 2. Import github.com/TonkaGo/TonkaGoHeadless as headless and add the following
@@ -62,7 +62,7 @@ Asset metadata controls do not restrict the public file server. Upload public
 images only. Object changes save drafts. Publishing remains a Studio operation.
 The preview reads a saved draft of an existing published page.
 
-Still outside this build are inline editing in external frontends,
+Still outside this build are rich text and structural edits in external frontends,
 arbitrary workflow chains, persistent request analytics and distributed response
 caching. Use a server integration for privileged operations.
 
@@ -103,7 +103,7 @@ Public image uploads remain public.
 
 All four options start disabled. The demo uses the previous feature branch.
 
-* **Inline drafts** adds an editor to the document and preview sections of the map when the application enables preview. Click a text value to edit it. The Studio session saves the working version with its base version. This covers approved text inputs, text areas and string values in bricks. It does not reproduce an external site's layout.
+* **Inline drafts** adds an editor to the document and preview sections of the map when the application enables preview. Click a text value to edit it. The Studio session saves the working version with its base version. This covers approved text inputs, text areas and string values in bricks. For in-context editing, configure the dedicated HTTPS preview origin. See the [visual editing guide](docs/development.md#visual-editing).
 * **HTTPS origins** accepts comma-separated exact origins such as https://reader.example.org. Leave empty to deny requests carrying an Origin header. The server checks the actual key's application even after a successful preflight. No cookies or wildcard origins are authorized. Keep keys on the server.
 * **Private revalidation** permits conditional reads with If-None-Match. The API checks rights and content again before a 304. Responses remain private. Preview, downloads, writes and errors stay uncached. The SDK continues to request no-store.
 * **Create and email** is an optional named action. Both permissions are required. POST a JSON object containing data and variables. Use dry_run=true to validate without writing or sending. The API checks the mail configuration and permissions before saving. A 201 response with sent=false means the draft exists and sending failed. Do not retry the whole action. Use the returned ID to reconcile the delivery.

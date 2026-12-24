@@ -1,5 +1,14 @@
 # Change log
 
+## v0.1.0-beta.3
+
+- Trace key permissions and endpoint configuration on the API map.
+- Report grouped delivery failures to the system log. The pinned Studio and Core revisions support separate error and event filters.
+- Expand approved object links with depth and lookup limits. Deliver explicitly listed private downloads through a reader-aware provider.
+- Opt into private revalidation, exact HTTPS origins, create-and-notify actions and versioned draft editing.
+- Edit text in the actual React, Vue, Next.js or Nuxt page. Save explicitly in Studio. The visual editor requires an approved dedicated frontend origin.
+- Reject unsupported dry runs. Verify partial failures, conflicting edits, origin isolation and authorization before conditional responses.
+
 ## v0.1.0-beta.2
 
 First public beta of TonkaGoHeadless. Requires Go 1.27.5 and the pinned TonkaGo Core RC revision.

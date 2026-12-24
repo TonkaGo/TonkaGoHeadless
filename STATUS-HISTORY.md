@@ -1,4 +1,8 @@
 # History
+
+### 2026-12-24 — Visual editor and defensive review
+
+The SDK and Studio map synchronize approved text with four frontend examples. Added a separate source review, negative browser checks, explicit dry-run validation and optional Linux soak measurements.
 n### 2026-12-24 — Isolated application options
 
 Added opt-in private revalidation, strict origin matching, a create-and-notify workflow and Studio draft editing. Tested with local PostgreSQL and Mailpit.

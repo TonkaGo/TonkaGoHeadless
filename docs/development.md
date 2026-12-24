@@ -137,3 +137,42 @@ The sender uses the Core public client, rejects local targets and follows no red
 * The Studio request log contains the most recent 200 route patterns, times,
   durations and statuses per process. Restart clears it. No credentials,
   parameters, request bodies or response payloads are recorded there.
+
+## Visual editing
+
+1. Serve the preview frontend at a dedicated HTTPS origin under your control.
+   Route the published document path to its page, for example /welcome.
+   The preview host must allow embedding by the Studio origin. Keep untrusted
+   scripts, tracking and user-hosted applications off this origin. The browser
+   shares approved draft text with the frontend and its scripts.
+2. Configure the exact Studio origin without a path or trailing slash.
+   Use VITE_STUDIO_ORIGIN when building React or Vue, TONKAGO_STUDIO_ORIGIN
+   for Next.js and NUXT_PUBLIC_STUDIO_ORIGIN for Nuxt. These are origins
+   only. Keep delivery and preview keys on the server.
+3. In Studio enable the application, Preview and Inline drafts. Set Preview
+   origin (HTTPS) to the frontend origin. This is distinct from the CORS list.
+   Approve the document ID and choose the text fields. Open API map, Documents,
+   Inline drafts, Visual preview.
+4. Click the heading in the embedded page and type. The Studio text field
+   reflects the edit. Use Save draft to persist it. Closing without saving
+   discards local edits. If another editor saved first, copy your input before
+   reloading. Publishing remains a separate action.
+
+For custom components, spread the attributes returned by
+`visualField("headline", "text")` on a text-only heading. For a brick use
+`visualField("areas:" + area, "headline", id)` with its stable brick ID.
+Call `connectVisualEditor(studioOrigin, document.id)` after rendering and
+call its returned cleanup function on unmount. Use the examples for the
+framework lifecycle. Only marked plain text is editable. Avoid interactive
+elements, nested markup and raw HTML rendering. Style editable nodes with
+the selector [data-tonkago-editing].
+
+The frame uses a separate origin. Both sides verify the other window,
+origin and document ID. The frontend can propose changes to listed fields.
+Only Studio can save through its authenticated session with the CSRF header
+and document base version. Studio rechecks the application revision before
+sending text and before saving. After changing settings, reopen the map.
+
+For combined object and mail actions use client.actions.validate(name, payload)
+before client.actions.run(name, payload). A dry run never sends mail. An upload
+or standalone mail action rejects the dry_run parameter.

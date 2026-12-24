@@ -14,3 +14,8 @@ or project data. The optional published-content Core interface is reviewed
 separately on rc/published-content. The Go module pins its commit.
 The API map integration tests pin the Studio log filter commit in CI.
 Keep isolated options off the demo and release branches until separately reviewed.
+
+Verify the active GitHub login and the local Git author before commits and
+pushes. Use the owner's GitHub profile name and matching GitHub no-reply
+address. Create new repositories under the owner's personal account unless
+a different owner is requested. Preserve existing repository ownership.
