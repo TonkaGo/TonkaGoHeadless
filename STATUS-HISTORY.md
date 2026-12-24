@@ -1,7 +1,7 @@
 # History
 n### 2026-12-24 — Delivery benchmark
 
-Measured 14,400 validated reads at three concurrency levels and repeated with eight concurrent reads. Default application limits unchanged.
+Measured 14,400 validated reads at three concurrency levels and repeated with eight concurrent reads. Repeated with 40 text bricks and 52,590 bytes per response. Default application limits unchanged.
 
 ### 2026-12-24 — Visual editor and defensive review
 

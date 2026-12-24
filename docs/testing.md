@@ -129,3 +129,11 @@ running on the same machine. These figures are for this fixture and hardware.
 
 No measured request was throttled or failed. Production quotas, larger
 documents, TLS, reverse proxies and network latency change those numbers.
+
+To repeat with a longer page, set HEADLESS_SPEED_PAGE=article together
+with HEADLESS_SPEED=yes and HEADLESS_SPEED_PROFILE=eight. The fixture
+publishes 40 ordered text bricks with title, body and link fields.
+Each response is checked for order, content and exclusion of a private
+field. The 52,590-byte JSON response took 11.17 seconds for 14,400 successful
+reads (1,289/s, p50 6.07 ms, p95 7.29 ms, p99 8.08 ms). This excludes image
+downloads, frontend rendering and third-party requests.

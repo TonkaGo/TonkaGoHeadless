@@ -3,7 +3,7 @@ import { Agent, get } from "node:http";
 import { performance } from "node:perf_hooks";
 
 // Fixed loopback fixture only, no configurable targets or credentials.
-export async function speed(base, id, key, health) {
+export async function speed(base, id, key, health, brickCount) {
   assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(base));
   assert(Number.isSafeInteger(id) && id > 0);
   const url = base + "/b/headless/v1/api/documents/" + id;
@@ -26,6 +26,13 @@ export async function speed(base, id, key, health) {
                 const doc = JSON.parse(raw);
                 assert.equal(doc.id, id);
                 assert.equal(doc.fields.headline.text, "Published");
+                assert.equal(doc.bricks.length, brickCount);
+                for (const [i, brick] of doc.bricks.entries()) {
+                  assert.equal(brick.id, "section-" + i);
+                  assert.equal(brick.fields.title, "Chapter " + (i + 1));
+                  assert.equal(brick.fields.internal, undefined);
+                  assert(brick.fields.text.length > 1000);
+                }
                 payloadBytes = raw.length;
               }
               resolve({

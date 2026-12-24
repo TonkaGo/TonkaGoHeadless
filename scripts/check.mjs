@@ -60,9 +60,35 @@ async function runChecks() {
     template: "site/documents/default.html",
     seo_title: "Welcome",
   });
+  const article =
+    process.env.HEADLESS_SPEED === "yes" &&
+    process.env.HEADLESS_SPEED_PAGE === "article";
+  const sections = article
+    ? Array.from({ length: 40 }, (_, i) => ({
+        id: "section-" + i,
+        type: "text",
+        data: {
+          title: "Chapter " + (i + 1),
+          text: Array.from(
+            { length: 16 },
+            (_, j) =>
+              "Section " +
+              i +
+              " item " +
+              j +
+              ": Product dimensions, materials and instructions for use.",
+          ).join(" "),
+          link: "/catalog/" + i,
+          internal: "omit",
+        },
+      }))
+    : [];
   await call(api + "/documents/" + doc.id + "/publish", {
     editables: [
       { name: "headline", type: "input", data: { text: "Published" } },
+      ...(article
+        ? [{ name: "areas:main", type: "block", data: { bricks: sections } }]
+        : []),
     ],
   });
   await call(api + "/documents/" + doc.id + "/save", {
@@ -144,7 +170,10 @@ async function runChecks() {
     Write: ["title"],
     Read: ["title"],
     UploadFolder: "/images",
-    Fields: { headline: ["text"] },
+    Fields: {
+      headline: ["text"],
+      ...(article ? { "brick:text": ["title", "text", "link"] } : {}),
+    },
   };
   await call(admin + "/api", { Action: "save", App: "Demo", Policy: policy });
   await page.goto(admin + "?app=Demo");
@@ -167,7 +196,13 @@ async function runChecks() {
   const key = await page.locator("input[readonly]").inputValue();
   if (process.env.HEADLESS_SPEED === "yes") {
     const { speed } = await import("./speed.mjs");
-    await speed(base, doc.id, key, () => call(api + "/auth/me"));
+    await speed(
+      base,
+      doc.id,
+      key,
+      () => call(api + "/auth/me"),
+      sections.length,
+    );
     return;
   }
   const get = (path) =>
