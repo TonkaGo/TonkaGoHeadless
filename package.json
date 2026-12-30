@@ -30,7 +30,8 @@
   },
   "type": "module",
   "overrides": {
-    "tar": "8.2.0",
-    "minimatch": "11.0.22"
+    "tar": "8.2.3",
+    "minimatch": "11.0.31",
+    "node-forge": "1.6.0"
   }
 }
