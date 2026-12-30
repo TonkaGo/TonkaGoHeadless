@@ -2,10 +2,10 @@ module github.com/TonkaGo/TonkaGoHeadless
 
 go 1.27.5
 
-require github.com/TonkaGo/TonkaGoCore v1.0.0-rc.1.0.20261224102228-eeab204e96fd
+require github.com/TonkaGo/TonkaGoCore v1.0.0-rc.8.0.20261230094805-924b30d29da4
 
 require (
-	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.28 // indirect
+	github.com/TonkaGo/TonkaGoStudio/translations v0.2.0-beta.28.0.20261229132558-89bd3694ed1e // indirect
 	github.com/alexedwards/scs/pgxstore v0.0.0-20261119174900-ed2e92329119 // indirect
 	github.com/alexedwards/scs/v2 v2.9.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
