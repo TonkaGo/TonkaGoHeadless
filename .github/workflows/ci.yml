@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: TonkaGo/TonkaGoStudio
-          ref: b28051b0cdb439eea98c7c9e65a5e0a182a1596d
+          ref: b9b5eb08f3ebd288d7efbb7fa30d4281b425f2f4
           path: .studio
           persist-credentials: false
       - run: bun install --frozen-lockfile && bun run build
