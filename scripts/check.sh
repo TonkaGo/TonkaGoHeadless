@@ -33,9 +33,9 @@ export NEXT_TELEMETRY_DISABLED=1 NUXT_TELEMETRY_DISABLED=1
 go build -o "$work/app" ./cmd/check
 for i in {1..40}; do docker exec "$pg" pg_isready -h 127.0.0.1 -U tonkago >/dev/null && break; sleep 1; done
 "$work/app" migrate
-export TONKAGO_USER_PASSWORD=$(openssl rand -hex 24)Aa7!
+export TONKAGO_USER_PASSWORD=$(openssl rand -hex 24 | sed "s:..:&-:g")Aa7!
 "$work/app" user create admin admin@example.test Admin --admin
-TONKAGO_USER_PASSWORD=$(openssl rand -hex 24)Aa7! "$work/app" user create reader reader@example.test Reader
+TONKAGO_USER_PASSWORD=$(openssl rand -hex 24 | sed "s:..:&-:g")Aa7! "$work/app" user create reader reader@example.test Reader
 env -u TONKAGO_USER_PASSWORD "$work/app" serve &
 pid=$!
 for i in {1..60}; do curl -fs "http://$TONKAGO_BIND_ADDR/admin/plugin-ui.css" >/dev/null && break; sleep .25; done

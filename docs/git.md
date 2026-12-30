@@ -1,10 +1,10 @@
-# Beta release workflow
+# Release workflow
 
 Verify the repository and visibility before each push. Work on a feature
 branch and run the checks in testing.md. Update the bundle manifest, OpenAPI
 info, workspace versions, changelog and status before a version change.
-Use the tested commit on main for an immutable annotated beta tag. Mark the
-GitHub release as a prerelease. Use a new version for corrections.
+Tag the tested commit on main with the plain version, such as `2026.12.0`. The
+workflow adds the Go tag and the release page. Use a new version for corrections.
 
 The repository is public. SDK sources and examples are available here.
 Keep the package manifests private to prevent accidental npm publication.

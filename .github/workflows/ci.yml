@@ -1,4 +1,4 @@
-name: Beta
+name: Headless
 on:
   push:
     branches: ["**"]
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: TonkaGo/TonkaGoStudio
-          ref: d36a102c205a894db19fe086ff8ba09799c2a731
+          ref: fb905f3df19209efbcbb9d682357a647ccf03e57
           path: .studio
           persist-credentials: false
       - run: bun install --frozen-lockfile && bun run build
