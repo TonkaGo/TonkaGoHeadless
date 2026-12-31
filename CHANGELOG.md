@@ -5,6 +5,7 @@
 First stable version, together with Core and Studio 2026.12.0.
 
 - The manifest declares the lowest Core and Studio version the bundle needs.
+- `glob`, used by the Nuxt build, is raised to a version without known advisories.
 - The limits in the README under Scope still apply. The npm packages stay unpublished.
 
 ## v0.1.0-beta.3
