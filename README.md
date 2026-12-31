@@ -1,13 +1,12 @@
-# TonkaGoHeadless 0.1.0-beta.3
+# TonkaGoHeadless 2026.12.0
 
-Public beta of the optional TonkaGo content delivery bundle. Go 1.27.5, PostgreSQL 16
-and Studio RC 1. The pinned Core commit adds an optional interface for
-reading published documents. The stock RC 1 tag predates that interface.
+Optional bundle that delivers TonkaGo content over HTTP. It needs Go 1.27.5,
+PostgreSQL 16 and Core and Studio 2026.12.0 or later.
 The repository includes the SDK sources. npm packages and Docker images are unpublished.
 
 ## Try it
 
-1. In your Go project, run `go get github.com/TonkaGo/TonkaGoHeadless@v0.1.0-beta.3`.
+1. In your Go project, run `go get github.com/TonkaGo/TonkaGoHeadless@v1.202612.0`.
    Keep the Core dependency selected by Go or a compatible successor.
    The example command in cmd/check registers the bundle.
 2. Import github.com/TonkaGo/TonkaGoHeadless as headless and add the following
@@ -19,7 +18,7 @@ err := tonkago.Run(os.Args[1:], os.Stdout, tonkago.WithBundle(headless.Bundle())
 
 3. Use the project's normal migration process on an isolated database.
    The Core installs the bundle's two migrations. Use a fresh verified backup
-   before migrating a persistent instance. Build and serve the RC Studio
+   before migrating a persistent instance. Build and serve the Studio
    distribution including plugin-ui.css and plugin-ui/controls-v1.js.
 4. Create a dedicated active user with minimal workspace rights. In Studio,
    sign in as administrator and open **Structure → Headless**.
@@ -54,7 +53,7 @@ Bun workspaces with registry publication disabled. No public package installatio
 
 ![Studio key manager](docs/images/keys.png)
 
-## Scope of this beta
+## Scope
 
 Applications have one audience, one object class and one object folder each.
 The delivery format supports approved scalar fields and ordered bricks.
@@ -62,7 +61,7 @@ Asset metadata controls do not restrict the public file server. Upload public
 images only. Object changes save drafts. Publishing remains a Studio operation.
 The preview reads a saved draft of an existing published page.
 
-Still outside this build are rich text and structural edits in external frontends,
+Not included are rich text and structural edits in external frontends,
 arbitrary workflow chains, persistent request analytics and distributed response
 caching. Use a server integration for privileged operations.
 
